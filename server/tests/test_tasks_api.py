@@ -85,12 +85,19 @@ class NewTaskTest(TasksTestCase):
     def test_a_task_with_everything(self):
         link = {"url": "https://example.com/a", "title": "A"}
         task = self.make_task(
-            notes="Two bottles", links=[link], date="2027-01-04", time="18:00", deadline="2027-01-08", starred=True)
+            notes="Two bottles", links=[link], date="2027-01-04", time="18:00", deadline="2027-01-08",
+            difficulty="hard", starred=True)
         self.assertEqual(task, {
             "id": MILK, "list_id": self.list_id, "parent_id": None, "position": 1024, "title": "Milk",
             "notes": "Two bottles", "links": [link], "date": "2027-01-04", "time": "18:00",
-            "deadline": "2027-01-08", "rrule": None, "starred_at": "2027-01-15T08:00:00Z",
+            "deadline": "2027-01-08", "rrule": None, "difficulty": "hard",
+            "starred_at": "2027-01-15T08:00:00Z",
             "completed_at": None, "revision": 1})
+
+    def test_a_task_is_easy_until_the_person_says_otherwise(self):
+        self.assertEqual(self.make_task()["difficulty"], "easy")
+        self.assertEqual(self.change(MILK, difficulty="trivial")["difficulty"], "trivial")
+        self.assert_refused(400, "PATCH", f"/v1/tasks/{MILK}", {"difficulty": "impossible"})
 
     def test_new_tasks_go_on_top(self):
         self.make_task(MILK)

@@ -4,5 +4,6 @@
   "position": 2048,
   "sort": "date",
   "is_default": false,
+  "is_in_habitica": true,
   "revision": 4
 }

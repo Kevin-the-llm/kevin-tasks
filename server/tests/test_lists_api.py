@@ -49,6 +49,25 @@ class ListsTest(ListsTestCase):
         changed = self.call_ok("PATCH", path, {"sort": "date"}, schema="List")
         self.assertEqual((changed["title"], changed["sort"], changed["revision"]), ("Food", "date", 3))
 
+    def test_a_list_can_be_kept_out_of_habitica(self):
+        self.assertIs(self.make_list()["is_in_habitica"], True)
+        path = f"/v1/lists/{GROCERIES_ID}"
+        self.assertIs(self.call_ok("PATCH", path, {"is_in_habitica": False})["is_in_habitica"], False)
+        self.assertIs(self.call_ok("PATCH", path, {"title": "Food"})["is_in_habitica"], False)
+
+    def test_the_list_for_new_tasks_from_habitica_stays_in_it(self):
+        self.make_list()
+        with self.service.database.transaction():
+            self.service.database.execute(
+                "INSERT INTO habitica_accounts VALUES (?, 'on', ?, '2027-01-04', NULL, NULL, x'')",
+                (ALEX.id, GROCERIES_ID))
+        path = f"/v1/lists/{GROCERIES_ID}"
+        for method, body in (("PATCH", {"is_in_habitica": False}), ("DELETE", None)):
+            with self.subTest(method=method):
+                status, answer = self.service.call(method, path, body)
+                self.assertEqual((status, answer["code"]), (409, "habitica_list"))
+        self.call_ok("PATCH", path, {"title": "Food"})
+
     def test_making_the_same_list_again_changes_nothing(self):
         self.make_list()
         self.assertEqual(self.make_list(title="Other")["title"], "Groceries")

@@ -68,6 +68,7 @@ class TaskList {
     this.position = 0,
     this.sort = ListSort.mine,
     this.isDefault = false,
+    this.isInHabitica = true,
     this.revision = 1,
   });
 
@@ -77,6 +78,8 @@ class TaskList {
     position: json['position'] as int,
     sort: ListSort.values.asNameMap()[json['sort']] ?? ListSort.mine,
     isDefault: json['is_default'] as bool,
+    // An older server and an older copy on the phone don't have it.
+    isInHabitica: json['is_in_habitica'] as bool? ?? true,
     revision: json['revision'] as int,
   );
 
@@ -87,6 +90,9 @@ class TaskList {
 
   /// The list that new tasks go to. It can't be deleted.
   final bool isDefault;
+
+  /// Whether its tasks go to Habitica, once that is connected.
+  final bool isInHabitica;
   final int revision;
 
   /// The list with other values for some [fields], by their API names.
@@ -98,6 +104,7 @@ class TaskList {
     'position': position,
     'sort': sort.name,
     'is_default': isDefault,
+    'is_in_habitica': isInHabitica,
     'revision': revision,
   };
 }
@@ -130,6 +137,7 @@ class Task {
     this.time,
     this.deadline,
     this.rrule,
+    this.difficulty = 'easy',
     this.starredAt,
     this.completedAt,
     this.revision = 1,
@@ -147,8 +155,10 @@ class Task {
     time: json['time'] as String?,
     deadline: _readOptionalDay(json['deadline']),
     rrule: json['rrule'] as String?,
-    starredAt: _readOptionalMoment(json['starred_at']),
-    completedAt: _readOptionalMoment(json['completed_at']),
+    // An older server and an older copy on the phone don't have it.
+    difficulty: json['difficulty'] as String? ?? 'easy',
+    starredAt: readOptionalMoment(json['starred_at']),
+    completedAt: readOptionalMoment(json['completed_at']),
     revision: json['revision'] as int,
   );
 
@@ -173,6 +183,9 @@ class Task {
 
   /// The rule of a repeating task. [date] is then its next date.
   final String? rrule;
+
+  /// What it is worth in Habitica: trivial, easy, medium or hard.
+  final String difficulty;
   final DateTime? starredAt;
   final DateTime? completedAt;
   final int revision;
@@ -196,6 +209,7 @@ class Task {
     'time': time,
     'deadline': _writeOptionalDay(deadline),
     'rrule': rrule,
+    'difficulty': difficulty,
     'starred_at': _writeOptionalMoment(starredAt),
     'completed_at': _writeOptionalMoment(completedAt),
     'revision': revision,
@@ -206,7 +220,7 @@ DateTime? _readOptionalDay(Object? text) => text == null ? null : readDay(text a
 
 String? _writeOptionalDay(DateTime? day) => day == null ? null : writeDay(day);
 
-DateTime? _readOptionalMoment(Object? text) => text == null ? null : DateTime.parse(text as String);
+DateTime? readOptionalMoment(Object? text) => text == null ? null : DateTime.parse(text as String);
 
 String? _writeOptionalMoment(DateTime? moment) => moment == null ? null : writeMoment(moment);
 

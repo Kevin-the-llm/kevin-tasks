@@ -87,8 +87,17 @@ class HttpTasksApi implements TasksApi {
       _call('POST', '/v1/tasks/$taskId/move', Task.fromJson, body: place.toJson(), key: key);
 
   @override
-  Future<List<Task>> completeTask(String taskId, DateTime? date, {required String key}) =>
-      _changeTasks(taskId, 'complete', key, body: _onDate(date));
+  Future<List<Task>> completeTask(
+    String taskId,
+    DateTime? date, {
+    required DateTime finishedAt,
+    required String key,
+  }) => _changeTasks(
+    taskId,
+    'complete',
+    key,
+    body: {..._onDate(date), 'finished_at': writeMoment(finishedAt)},
+  );
 
   @override
   Future<List<Task>> skipTask(String taskId, DateTime date, {required String key}) =>

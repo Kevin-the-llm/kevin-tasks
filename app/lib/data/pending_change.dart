@@ -143,7 +143,7 @@ class PendingChange {
       case PendingKind.moveTask:
         answer = [await api.moveTask(targetId, TaskPlace.fromJson(fields), key: key)];
       case PendingKind.completeTask:
-        answer = await api.completeTask(targetId, _date, key: key);
+        answer = await api.completeTask(targetId, _date, finishedAt: madeAt, key: key);
       case PendingKind.skipTask:
         answer = await api.skipTask(targetId, _date!, key: key);
       case PendingKind.reopenTask:

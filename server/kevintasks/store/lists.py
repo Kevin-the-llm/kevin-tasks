@@ -77,14 +77,17 @@ class ListStore:
         self.changes.add_list(user_id, list_id)
 
     def change(self, user_id, list_id, fields):
-        """Changes the title or the sort of a list, and returns it."""
+        """Changes some fields of a list, and returns it."""
         with self.database.transaction():
             task_list = self.get(user_id, list_id)
             title = fields.get("title", task_list.title)
             sort = fields.get("sort", task_list.sort)
+            is_in_habitica = fields.get("is_in_habitica", task_list.is_in_habitica)
+            if not is_in_habitica:
+                self._check_habitica_can_do_without(user_id, list_id)
             self.database.execute(
-                "UPDATE lists SET sort = ?, data = ?, revision = revision + 1 WHERE id = ?",
-                (sort, self._seal(list_id, title), list_id))
+                "UPDATE lists SET sort = ?, is_in_habitica = ?, data = ?, revision = revision + 1 "
+                "WHERE id = ?", (sort, is_in_habitica, self._seal(list_id, title), list_id))
             self.changes.add_list(user_id, list_id)
             return self.get(user_id, list_id)
 
@@ -113,8 +116,17 @@ class ListStore:
         with self.database.transaction():
             if self.get(user_id, list_id).is_default:
                 raise Refused("default_list")
+            self._check_habitica_can_do_without(user_id, list_id)
             self.database.execute("DELETE FROM lists WHERE id = ?", (list_id,))
             self.changes.add_list(user_id, list_id)
+
+    def _check_habitica_can_do_without(self, user_id, list_id):
+        """Refuses when new tasks from Habitica go to this list."""
+        row = self.database.row(
+            "SELECT 1 FROM habitica_accounts WHERE user_id = ? AND new_tasks_list_id = ?",
+            (user_id, list_id))
+        if row is not None:
+            raise Refused("habitica_list")
 
     def _seal(self, list_id, title):
         """Encrypts what a list says."""
@@ -128,6 +140,7 @@ class ListStore:
             position=row["position"],
             sort=row["sort"],
             is_default=bool(row["is_default"]),
+            is_in_habitica=bool(row["is_in_habitica"]),
             revision=row["revision"])
 
 

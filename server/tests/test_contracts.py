@@ -27,6 +27,8 @@ CALLS_WITHOUT_KEY = {
     # The first changes nothing, and the second adds each task once.
     ("/v1/google/lists", "post"),
     ("/v1/google/import", "post"),
+    # It changes nothing.
+    ("/v1/habitica/check", "post"),
 }
 
 

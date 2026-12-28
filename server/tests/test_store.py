@@ -5,14 +5,19 @@ import sqlite3
 import stat
 import tempfile
 import unittest
+import unittest.mock
 
 from cryptography.exceptions import InvalidTag
 
 from kevintasks.models import Person
+from kevintasks.store import database as database_module
 from kevintasks.store.changes import ChangeStore
 from kevintasks.store.crypto import Keyring, StoreKeyError, make_store_key
 from kevintasks.store.database import Database
+from kevintasks.store.lists import ListStore
 from kevintasks.store.people import PeopleStore
+from kevintasks.store.schema import MIGRATIONS
+from kevintasks.store.tasks import TaskStore
 from tests.service_for_tests import STORE_KEY, make_database
 
 
@@ -71,6 +76,23 @@ class DatabaseFileTest(unittest.TestCase):
         self.open_database()
         with self.assertRaises(StoreKeyError):
             self.open_database(store_key=bytes(32))
+
+    def test_a_store_from_before_habitica_keeps_its_tasks(self):
+        with unittest.mock.patch.object(database_module, "MIGRATIONS", MIGRATIONS[:1]):
+            old_database = self.open_database()
+        old_database.execute("INSERT INTO lists VALUES ('l', 'u_1', 0, 'mine', 1, 1, ?)", (
+            old_database.seal_json({"title": "My Tasks"}, "lists:l:data"),))
+        old_database.execute(
+            "INSERT INTO tasks (id, owner_id, list_id, position, revision, data) "
+            "VALUES ('t', 'u_1', 'l', 0, 1, ?)",
+            (old_database.seal_json({"title": "Milk", "notes": "", "links": []}, "tasks:t:data"),))
+        old_database.close()
+        database = self.open_database()
+        changes = ChangeStore(database)
+        lists = ListStore(database, changes)
+        task = TaskStore(database, changes, lists).get("u_1", "t")
+        self.assertEqual((task.title, task.difficulty), ("Milk", "easy"))
+        self.assertTrue(lists.get("u_1", "l").is_in_habitica)
 
     def test_a_store_from_a_newer_version_is_refused(self):
         self.open_database()

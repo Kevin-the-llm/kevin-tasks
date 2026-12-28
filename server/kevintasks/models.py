@@ -29,6 +29,7 @@ class TaskList:
     position: int
     sort: str
     is_default: bool
+    is_in_habitica: bool
     revision: int
 
 
@@ -49,6 +50,7 @@ class Task:
     time: str | None = None
     deadline: str | None = None
     rrule: str | None = None
+    difficulty: str = "easy"
     starred_at: int | None = None
     completed_at: int | None = None
     revision: int = 1

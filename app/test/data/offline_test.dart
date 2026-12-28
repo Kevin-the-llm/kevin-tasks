@@ -32,9 +32,19 @@ class _ForgetfulHome extends FakeTasksApi {
   }
 
   @override
-  Future<List<Task>> completeTask(String taskId, DateTime? date, {required String key}) async {
+  Future<List<Task>> completeTask(
+    String taskId,
+    DateTime? date, {
+    required DateTime finishedAt,
+    required String key,
+  }) async {
     keys.add(key);
-    final answer = _answers[key] ??= await super.completeTask(taskId, date, key: key);
+    final answer = _answers[key] ??= await super.completeTask(
+      taskId,
+      date,
+      finishedAt: finishedAt,
+      key: key,
+    );
     if (losesAnswers) throw const NotHome();
     return answer;
   }

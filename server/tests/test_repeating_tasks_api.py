@@ -76,6 +76,58 @@ class FinishTest(RepeatingTestCase):
         self.assertEqual(self.kept(self.copy_id).title, "Oat milk")
 
 
+class LateFinishTest(RepeatingTestCase):
+    """A phone that was away sends what the person finished there."""
+
+    def finish_on_phone(self, task_id, date, finished_at):
+        return self.act(task_id, "complete", {"date": date, "finished_at": finished_at})
+
+    def test_the_moment_on_the_phone_counts(self):
+        self.now += DAY
+        self.finish_on_phone(MILK, MONDAY, "2027-01-04T17:30:00Z")
+        self.assertEqual(self.kept(self.copy_id).completed_at, moment_of("2027-01-04T17:30:00Z"))
+        self.make_task(BREAD)
+        self.finish_on_phone(BREAD, None, "2027-01-04T17:45:00Z")
+        self.assertEqual(self.kept(BREAD).completed_at, moment_of("2027-01-04T17:45:00Z"))
+
+    def test_a_wrong_clock_does_not_count(self):
+        self.make_task(BREAD)
+        self.make_task(TICKETS)
+        self.finish_on_phone(BREAD, None, "2027-01-04T11:00:01Z")
+        self.finish_on_phone(TICKETS, None, "2026-12-28T10:59:59Z")
+        self.assertEqual(self.kept(BREAD).completed_at, self.now)
+        self.assertEqual(self.kept(TICKETS).completed_at, self.now)
+        for wrong_moment in ("yesterday", "2027-01-04", 5):
+            body = {"date": None, "finished_at": wrong_moment}
+            self.assert_refused(400, "POST", f"/v1/tasks/{MILK}/complete", body)
+
+    def test_a_date_that_was_skipped_meanwhile_gets_its_copy(self):
+        self.skip(MILK, MONDAY)
+        changed = self.complete(MILK, MONDAY)
+        self.assertEqual(set(changed), {MILK, self.copy_id})
+        self.assertEqual(self.kept(MILK).date, TUESDAY)
+        copy = self.kept(self.copy_id)
+        self.assertEqual((copy.date, copy.series_id, copy.completed_at), (MONDAY, MILK, self.now))
+
+    def test_opening_that_copy_leaves_the_series_alone(self):
+        self.skip(MILK, MONDAY)
+        self.complete(MILK, MONDAY)
+        self.act(self.copy_id, "reopen")
+        self.assertTrue(self.is_open(self.copy_id))
+        self.assertEqual(self.kept(MILK).date, TUESDAY)
+
+    def test_a_deleted_copy_does_not_come_back(self):
+        self.complete(MILK, MONDAY)
+        self.delete(self.copy_id)
+        self.assertEqual(set(self.complete(MILK, MONDAY)), {MILK})
+
+    def test_no_copy_for_a_date_that_the_series_did_not_pass(self):
+        self.change(MILK, date=WEDNESDAY)
+        for date in (MONDAY, "2027-01-20", None):
+            with self.subTest(date=date):
+                self.assertEqual(set(self.complete(MILK, date)), {MILK})
+
+
 class SkipTest(RepeatingTestCase):
     def test_the_task_moves_on_without_a_copy(self):
         self.assertEqual(self.skip(MILK, MONDAY)[MILK]["date"], TUESDAY)
