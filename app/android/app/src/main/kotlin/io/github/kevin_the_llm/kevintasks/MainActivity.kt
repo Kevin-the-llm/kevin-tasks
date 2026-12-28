@@ -14,18 +14,26 @@ class MainActivity : KevinActivity() {
         TasksEngine.bridge.activity = this
         // From the list of recent apps the intent is an old one.
         val isFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
-        if (savedInstanceState == null && !isFromHistory) openTaskOf(intent)
+        if (savedInstanceState == null && !isFromHistory) follow(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        openTaskOf(intent)
+        follow(intent)
     }
 
-    /** Opens the task of a reminder that was tapped. Dart ignores unknown ones. */
-    private fun openTaskOf(intent: Intent) {
-        val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
-        TasksEngine.bridge.openTask(taskId)
+    /** Does what a reminder, the widget or another app started this for. */
+    private fun follow(intent: Intent) {
+        val taskId = intent.getStringExtra(EXTRA_TASK_ID)
+        when {
+            // Dart ignores a task that is gone.
+            taskId != null -> TasksEngine.bridge.openTask(taskId)
+            intent.action == ADD_TASK ->
+                TasksEngine.bridge.addTask(listId = intent.getStringExtra(EXTRA_LIST_ID))
+            intent.action == Intent.ACTION_SEND -> TasksEngine.bridge.addTask(
+                text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
+                subject = intent.getStringExtra(Intent.EXTRA_SUBJECT))
+        }
     }
 
     override fun onDestroy() {
@@ -35,5 +43,7 @@ class MainActivity : KevinActivity() {
 
     companion object {
         const val EXTRA_TASK_ID = "task_id"
+        const val EXTRA_LIST_ID = "list_id"
+        const val ADD_TASK = "add task"
     }
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/days.dart';
 import '../data/models.dart';
+import '../data/shared_text.dart';
 import '../data/tasks_data.dart';
 import 'day_words.dart';
 import 'pickers.dart';
@@ -22,35 +23,43 @@ class AddTaskButton extends StatelessWidget {
   );
 }
 
-/// Opens the sheet for a new task in [list].
+/// Opens the sheet for a new task in [list], with what [draft] has already.
 Future<void> openAddTask(
   BuildContext context,
   TasksData data,
   TaskList list, {
   bool isStarred = false,
+  TaskDraft draft = const TaskDraft(),
 }) => showModalBottomSheet<void>(
   context: context,
   // Without it the sheet can't grow with the text or stay above the keyboard.
   isScrollControlled: true,
   useSafeArea: true,
   constraints: const BoxConstraints(maxWidth: 640),
-  builder: (context) => _AddTaskSheet(data: data, list: list, isStarred: isStarred),
+  builder: (context) => _AddTaskSheet(data: data, list: list, isStarred: isStarred, draft: draft),
 );
 
 class _AddTaskSheet extends StatefulWidget {
-  const _AddTaskSheet({required this.data, required this.list, required this.isStarred});
+  const _AddTaskSheet({
+    required this.data,
+    required this.list,
+    required this.isStarred,
+    required this.draft,
+  });
 
   final TasksData data;
   final TaskList list;
   final bool isStarred;
+  final TaskDraft draft;
 
   @override
   State<_AddTaskSheet> createState() => _AddTaskSheetState();
 }
 
 class _AddTaskSheetState extends State<_AddTaskSheet> {
-  final _title = TextEditingController();
-  final _notes = TextEditingController();
+  late final _title = TextEditingController(text: widget.draft.title);
+  late final _notes = TextEditingController(text: widget.draft.notes);
+  late List<TaskLink> _links = widget.draft.links;
   late TaskList _list = widget.list;
   late bool _isStarred = widget.isStarred;
   DateTime? _date;
@@ -71,6 +80,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
       if (_notes.text.trim().isNotEmpty) 'notes': _notes.text.trim(),
       if (date != null) 'date': writeDay(date),
       if (_isStarred) 'starred': true,
+      if (_links.isNotEmpty) 'links': [for (final link in _links) link.toJson()],
     });
     Navigator.of(context).pop();
   }
@@ -138,6 +148,13 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
         label: _isStarred ? 'Starred' : 'Star',
         onPressed: () => setState(() => _isStarred = !_isStarred),
       ),
+      if (_links.isNotEmpty)
+        ChoiceButton(
+          icon: Icons.link,
+          label: _links.length == 1 ? '1 link' : '${_links.length} links',
+          onPressed: () => showMessage(context, _links.map((link) => link.url).join('\n')),
+          onClear: () => setState(() => _links = const []),
+        ),
     ];
   }
 

@@ -37,6 +37,14 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     fun openTask(taskId: String) = channel.invokeMethod("openTask", mapOf("task_id" to taskId))
 
     /**
+     * Opens the sheet for a new task, in a list or with text that was shared. The
+     * [subject] is what some apps send with it.
+     */
+    fun addTask(listId: String? = null, text: String? = null, subject: String? = null) =
+        channel.invokeMethod(
+            "addTask", mapOf("list_id" to listId, "text" to text, "subject" to subject))
+
+    /**
      * Asks Dart to take the taps, and to get what is new at home. Calls [whenDone]
      * whatever comes of it.
      */
@@ -61,6 +69,7 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
                 SyncJob.stop(context)
                 reminders.clear()
                 sealedBox.clear()
+                TasksWidget.drawAll(context)
                 null
             }
             "startSyncJob" -> {
@@ -74,6 +83,11 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
             "readTaps" -> answerFromDisk(result) { taps.read() }
             "forgetTaps" -> answerFromDisk(result) {
                 taps.forget(textsIn(call, "ids"))
+                null
+            }
+            "writeWidget" -> answerFromDisk(result) {
+                WidgetLists(context).write(call.argument<String>("text")!!)
+                TasksWidget.drawAll(context)
                 null
             }
             "noticeState" -> result.success(notices.state())

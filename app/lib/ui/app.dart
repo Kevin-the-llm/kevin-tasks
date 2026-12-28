@@ -6,11 +6,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/fake_tasks_api.dart';
 import '../data/http_tasks_api.dart';
+import '../data/shared_text.dart';
 import '../data/tasks_cache.dart';
 import '../data/tasks_data.dart';
 import '../platform/channel.dart';
 import '../platform/reminder_watch.dart';
 import '../platform/taps.dart';
+import '../platform/widget_writer.dart';
+import 'add_task.dart';
 import 'look.dart';
 import 'task_details.dart';
 import 'tasks_screen.dart';
@@ -81,6 +84,9 @@ class _FirstScreenState extends State<_FirstScreen> {
   late final PageRinger? _ringer = onAndroid && _hasHome ? null : PageRinger(now: () => _data.now);
   late final ReminderWatch _reminders;
 
+  /// Null where there is no widget.
+  WidgetWriter? _widgetWriter;
+
   /// A browser tab goes on in the background, but a phone saves its battery.
   bool _isVisible = false;
 
@@ -91,6 +97,7 @@ class _FirstScreenState extends State<_FirstScreen> {
     _lifecycle = AppLifecycleListener(onStateChange: _changeVisibility);
     if (onAndroid && _hasHome) {
       platformChannel.setMethodCallHandler(_answerAndroid);
+      _widgetWriter = WidgetWriter(_data);
       unawaited(platformChannel.invokeMethod<void>('startSyncJob'));
     }
     _reminders = ReminderWatch(_data, _ringer ?? const AndroidRinger());
@@ -105,6 +112,7 @@ class _FirstScreenState extends State<_FirstScreen> {
   @override
   void dispose() {
     _reminders.stop();
+    _widgetWriter?.stop();
     _ringer?.dispose();
     if (onAndroid && _hasHome) platformChannel.setMethodCallHandler(null);
     _lifecycle.dispose();
@@ -134,6 +142,8 @@ class _FirstScreenState extends State<_FirstScreen> {
         await _data.refresh();
       case 'openTask':
         await _openTask((call.arguments as Map)['task_id'] as String);
+      case 'addTask':
+        await _addTask((call.arguments as Map).cast<String, String?>());
     }
   }
 
@@ -142,6 +152,22 @@ class _FirstScreenState extends State<_FirstScreen> {
     await _data.opened;
     final task = _data.findTask(taskId);
     if (task != null && mounted) openTask(context, _data, task);
+  }
+
+  /// Opens the sheet for a new task, from the widget or with text that another app
+  /// shared. Nothing is saved until the person says so.
+  Future<void> _addTask(Map<String, String?> wish) async {
+    await _data.opened;
+    final listId = wish['list_id'];
+    final list = _data.findList(listId) ?? _data.defaultList;
+    if (list == null || !mounted) return;
+    await openAddTask(
+      context,
+      _data,
+      list,
+      isStarred: listId == starredWidgetList,
+      draft: readSharedText(wish['text'] ?? '', subject: wish['subject']),
+    );
   }
 
   @override
