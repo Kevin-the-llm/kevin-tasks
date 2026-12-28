@@ -610,6 +610,24 @@ class DisconnectTest(SyncTestCase):
         self.assertEqual(sorted(self.titles()), ["Milk", "Tea"])
         self.assertIsNone(self.account)
 
+    def test_what_the_person_made_there_stays(self):
+        self.call_ok("DELETE", "/v1/habitica", {"deletes_in_habitica": False})
+        self.make_task(MILK, "Milk")
+        self.habitica.add("Milk")
+        tea = self.habitica.add("Tea")
+        self.connect()
+        self.sync()
+        self.complete(tea["id"])
+        self.sync()
+        self.delete(tea["id"])
+        self.sync()
+        self.habitica.untick(tea)
+        self.sync()
+        self.assertEqual(sorted(self.titles()), ["Milk", "Tea"])
+        self.call_ok("DELETE", "/v1/habitica", {"deletes_in_habitica": True})
+        self.sync()
+        self.assertEqual(self.texts(), ["Milk", "Tea"])
+
     def test_connecting_again_meanwhile_keeps_the_rest(self):
         self.make_linked()
         self.make_linked(BREAD, "Bread")

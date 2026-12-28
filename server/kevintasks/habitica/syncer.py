@@ -11,6 +11,7 @@ import time
 from ..logjson import hide_id, log
 from ..store.habitica_accounts import ASKS, LEAVING, ON, REFUSED, UNREACHABLE
 from . import HabiticaBusy, HabiticaDown, HabiticaInvalid, HabiticaNotFound, HabiticaRefused
+from .mapping import ALIAS_START
 from .our_tasks import OurTasks
 from .round import Disconnected, SyncRound, TooManyMissing
 
@@ -197,8 +198,7 @@ class PersonSyncer:
                     # The person connected it again.
                     self.wake(wants_round=True)
                     return
-                if link.item_id != link.habitica_id:
-                    self._delete_quietly(client, account, link)
+                self._delete_if_ours(client, account.login, link)
                 self.links.remove(link)
         except HabiticaDown:
             # The next round goes on with the rest.
@@ -208,10 +208,12 @@ class PersonSyncer:
             self._count("refused")
         self._forget_unless_back()
 
-    def _delete_quietly(self, client, account, link):
-        """Deletes a To Do or Daily that may be gone already."""
+    def _delete_if_ours(self, client, login, link):
+        """Deletes a To Do or Daily that we made and that is still there. Only those have
+        our alias. One that the person made can be linked too, by its title."""
         try:
-            client.delete_task(account.login, link.habitica_id)
+            item = client.read_task(login, ALIAS_START + link.item_id)
+            client.delete_task(login, item["id"])
         except HabiticaNotFound:
             return
 
