@@ -6,7 +6,7 @@ import unittest
 
 from openapi_schema_validator import OAS30Validator, oas30_format_checker
 
-from tests.service_for_tests import ALEX, ServiceForTests
+from tests.service_for_tests import ALEX, ServiceForTests, wait_until
 from tests.test_contracts import load_spec
 
 
@@ -147,16 +147,15 @@ class PlumbingTest(ApiTestCase):
 
     def test_log_lines_hold_no_name_or_address(self):
         self.service.call("GET", "/v1/me")
-        # A second call: the first one's line is written after its answer.
-        self.service.call("GET", "/v1/me")
+        wait_until(lambda: self.log_output.getvalue())
         self.assertIn("/v1/me", self.log_output.getvalue())
         self.assertNotIn("alex", self.log_output.getvalue().lower())
 
     def test_requests_are_counted_by_route(self):
         self.service.call("GET", "/v1/me")
-        self.service.call("GET", "/v1/me")
-        text = self.service.services.metrics.text()
-        self.assertIn('kevintasks_http_requests_total{route="/v1/me",code="200"}', text)
+        count = 'kevintasks_http_requests_total{route="/v1/me",code="200"}'
+        wait_until(lambda: count in self.service.services.metrics.text())
+        self.assertIn(count, self.service.services.metrics.text())
 
 
 if __name__ == "__main__":

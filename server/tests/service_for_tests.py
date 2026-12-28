@@ -4,6 +4,7 @@ import http.client
 import json
 import tempfile
 import threading
+import time
 
 from kevintasks.api.auth import LoginCheckDown, user_id_for
 from kevintasks.api.connection import DEFAULT_VPN_NETWORKS, parse_networks
@@ -50,6 +51,13 @@ def run_housekeeping(service):
     """Does what the service does by itself once a day."""
     services = service.services
     Housekeeping(services.tasks, services.changes, services.answers).run_once()
+
+
+def wait_until(is_true):
+    """Waits for what the server does after its answer, like its log line."""
+    deadline = time.monotonic() + 5
+    while not is_true() and time.monotonic() < deadline:
+        time.sleep(0.01)
 
 
 def refuse_to_open(_request, timeout):
