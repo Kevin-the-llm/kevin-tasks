@@ -9,6 +9,10 @@ REFUSED = "refused"
 UNREACHABLE = "unreachable"
 ASKS = "asks"
 
+# The person disconnected it, and our tasks at Habitica are still being deleted. The
+# app shows it as off.
+LEAVING = "leaving"
+
 # The fields that are kept sealed.
 SEALED_FIELDS = (
     "username", "level", "health", "experience", "gold", "missing_count", "missing_answer",
@@ -53,12 +57,19 @@ class HabiticaAccountStore:
         row = self.database.row("SELECT * FROM habitica_accounts WHERE user_id = ?", (user_id,))
         return None if row is None else self._read(row)
 
+    def is_in_use(self, habitica_user_id, user_id):
+        """Returns whether somebody other than user_id connected an account."""
+        for other_id in self.everyone():
+            if other_id != user_id and self.find(other_id).login.user_id == habitica_user_id:
+                return True
+        return False
+
     def everyone(self):
         """Returns the ids of the people who connected an account."""
         rows = self.database.rows("SELECT user_id FROM habitica_accounts ORDER BY user_id")
         return [row["user_id"] for row in rows]
 
-    def save(self, account):
+    def save(self, account, tells_app=True):
         """Keeps an account in place of the person's old one."""
         sealed = {name: getattr(account, name) for name in SEALED_FIELDS}
         sealed["habitica_user_id"] = account.login.user_id
@@ -72,8 +83,9 @@ class HabiticaAccountStore:
                 "(user_id, state, new_tasks_list_id, linked_on, last_cron, last_sync_at, data) VALUES "
                 "(:user_id, :state, :new_tasks_list_id, :linked_on, :last_cron, :last_sync_at, :data)",
                 values)
-            # The app reads its settings again, and the account with them.
-            self.changes.add_settings(account.user_id)
+            if tells_app:
+                # The app reads its settings again, and the account with them.
+                self.changes.add_settings(account.user_id)
 
     def change(self, user_id, **fields):
         """Changes some fields of an account. Returns it, or None without one."""
@@ -82,7 +94,9 @@ class HabiticaAccountStore:
             if account is None:
                 return None
             changed = dataclasses.replace(account, **fields)
-            self.save(changed)
+            # The moment of the last round alone is no news for the app.
+            same_moment = dataclasses.replace(changed, last_sync_at=account.last_sync_at)
+            self.save(changed, tells_app=same_moment != account)
             return changed
 
     def remove(self, user_id):

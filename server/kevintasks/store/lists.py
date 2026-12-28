@@ -123,7 +123,8 @@ class ListStore:
     def _check_habitica_can_do_without(self, user_id, list_id):
         """Refuses when new tasks from Habitica go to this list."""
         row = self.database.row(
-            "SELECT 1 FROM habitica_accounts WHERE user_id = ? AND new_tasks_list_id = ?",
+            "SELECT 1 FROM habitica_accounts "
+            "WHERE user_id = ? AND new_tasks_list_id = ? AND state != 'leaving'",
             (user_id, list_id))
         if row is not None:
             raise Refused("habitica_list")

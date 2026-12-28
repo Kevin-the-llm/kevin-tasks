@@ -15,8 +15,7 @@ def merge(agreed, in_kevin, in_habitica):
     Returns the changes for Kevin, those for Habitica, and what both have after
     that. agreed is None for two tasks that were never compared."""
     if agreed is None:
-        # Our values win, and the items of both checklists stay.
-        agreed = dataclasses.replace(in_habitica, checklist=())
+        agreed = first_agreed(in_habitica)
     merged = {}
     for name in FIELDS:
         ours, theirs = getattr(in_kevin, name), getattr(in_habitica, name)
@@ -26,6 +25,44 @@ def merge(agreed, in_kevin, in_habitica):
         agreed.checklist, in_kevin.checklist, in_habitica.checklist)
     new_agreed = dataclasses.replace(in_kevin, **merged)
     return _changes(in_kevin, new_agreed), _changes(in_habitica, new_agreed), new_agreed
+
+
+def first_agreed(in_habitica):
+    """Returns what two tasks that were never compared agree on. Our values then win,
+    and the items of both checklists stay."""
+    return dataclasses.replace(in_habitica, checklist=())
+
+
+def agreed_after_sending(agreed, ours, sent):
+    """Returns what both sides agree on once our changes arrived. ours is our side
+    from before that, and sent holds the changes.
+
+    When Habitica writes one of our values in another way, that is its change then.
+    Otherwise we would send ours again in each round."""
+    if "checklist" not in sent:
+        return dataclasses.replace(agreed, **sent)
+    our_items = {item.id: item for item in ours.checklist}
+    sent_items = {item.id: item for item in sent["checklist"]}
+    checklist = []
+    for item in agreed.checklist:
+        our_item, sent_item = our_items.pop(item.id, None), sent_items.get(item.id)
+        if our_item is not None and sent_item is not None:
+            item = _agree_on_item(item, our_item, sent_item)
+        checklist.append(item)
+    # What is new here is there too now. What is new there is no part of this yet.
+    checklist += [item for item in our_items.values() if item.id in sent_items]
+    return dataclasses.replace(agreed, **{**sent, "checklist": tuple(checklist)})
+
+
+def _agree_on_item(agreed_item, our_item, sent_item):
+    """Returns an item with what we changed. A change from Habitica that went back
+    along with it is not here yet."""
+    is_text_ours = our_item.text == sent_item.text
+    is_tick_ours = our_item.is_ticked == sent_item.is_ticked
+    return dataclasses.replace(
+        agreed_item,
+        text=our_item.text if is_text_ours else agreed_item.text,
+        is_ticked=our_item.is_ticked if is_tick_ours else agreed_item.is_ticked)
 
 
 def _changes(before, after):

@@ -20,6 +20,8 @@ METRICS = {
         "API requests by whether the client's TLS group was post-quantum."),
     "kevintasks_debug_reports_total": (
         "counter", ("reason",), "Logs that the app sent: manual, or after a crash."),
+    "kevintasks_habitica_rounds_total": (
+        "counter", ("result",), "Rounds of the Habitica sync by how they ended."),
     "kevintasks_store_bytes": (
         "gauge", (), "Size of the store on disk."),
 }
