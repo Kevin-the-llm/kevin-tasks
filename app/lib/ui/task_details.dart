@@ -32,17 +32,28 @@ class TaskDetails extends StatelessWidget {
   /// The widest that the page gets, so that lines stay short on a computer.
   static const _maxWidth = 680.0;
 
-  /// Saves the text that the person is in.
-  void _leaveText() => FocusManager.instance.primaryFocus?.unfocus();
+  /// Saves the text that the person is in. Without the second call that comes only
+  /// after what a button does, like finishing the task.
+  void _leaveText() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    FocusManager.instance.applyFocusChangesIfNeeded();
+  }
 
   void _delete(BuildContext context, Task task) {
+    _leaveText();
     deleteWithUndo(context, data, task);
     Navigator.of(context).pop();
   }
 
   void _complete(BuildContext context, Task task) {
+    _leaveText();
     completeWithUndo(context, data, task);
     Navigator.of(context).pop();
+  }
+
+  void _skip(Task task) {
+    _leaveText();
+    data.skipTask(task);
   }
 
   @override
@@ -179,7 +190,7 @@ class TaskDetails extends StatelessWidget {
       children: [
         if (task.isRepeating && !task.isCompleted)
           TextButton(
-            onPressed: data.isMovingOn(task) ? null : () => data.skipTask(task),
+            onPressed: data.isMovingOn(task) ? null : () => _skip(task),
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             child: const Text('Skip this time'),
           ),

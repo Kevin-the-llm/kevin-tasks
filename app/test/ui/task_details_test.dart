@@ -66,6 +66,21 @@ void main() {
     expect(task.notes, 'From the computer');
   });
 
+  testWidgets('a text is saved before the task is finished or deleted', (tester) async {
+    final home = await _open(tester, 'Water the plants');
+    await _type(tester, 'Details', 'Not the cactus');
+    await tapOn(tester, find.text('Mark completed'));
+    final copy = home.book.tasks.singleWhere((task) => task.isCompleted);
+    expect(copy.notes, 'Not the cactus');
+
+    await tapOn(tester, find.text('Send the school form'));
+    await _type(tester, 'Details', 'One is blue');
+    await tapOn(tester, find.byTooltip('Delete task'));
+    expect(find.text('That was deleted on another device.'), findsNothing);
+    await tapOn(tester, find.text('Undo'));
+    expect(home.book.findTask('demo-form')!.notes, 'One is blue');
+  });
+
   testWidgets('a title can not be emptied', (tester) async {
     final home = await _open(tester, 'Send the school form');
     await _type(tester, 'Send the school form', '  ');
