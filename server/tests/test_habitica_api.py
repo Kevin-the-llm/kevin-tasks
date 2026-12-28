@@ -25,7 +25,7 @@ from kevintasks.store.database import Database
 from kevintasks.store.habitica_accounts import HabiticaAccount, HabiticaAccountStore
 from tests.fake_habitica import API_TOKEN, MAKER, PLAYER_ID, FakeHabitica
 from tests.service_for_tests import STORE_KEY
-from tests.test_tasks_api import BREAD, GROCERIES_ID, HOTEL, MILK, TasksTestCase
+from tests.test_tasks_api import BREAD, GROCERIES_ID, HOTEL, MILK, TRIP, TasksTestCase
 
 NOON = datetime.datetime(2027, 1, 4, 11, tzinfo=datetime.UTC)
 LOGIN = HabiticaLogin(PLAYER_ID, API_TOKEN)
@@ -187,12 +187,13 @@ class AccountTest(HabiticaTestCase):
         self.habitica.add("Challenge", challenge={"id": "c"})
         self.make_task(MILK)
         self.make_task(BREAD, date="2027-01-04", rrule="FREQ=DAILY")
+        self.make_task(TRIP, date="2027-01-04", rrule="FREQ=DAILY;COUNT=5")
         self.make_task(HOTEL, parent_id=MILK)
         body = {"user_id": PLAYER_ID, "api_token": API_TOKEN}
         check = self.call_ok("POST", "/v1/habitica/check", body, schema="HabiticaCheck")
         self.assertEqual(check, {
             "username": "alex", "todo_count": 1, "daily_count": 1,
-            "kevin_todo_count": 1, "kevin_daily_count": 1})
+            "kevin_todo_count": 2, "kevin_daily_count": 1})
         self.assertEqual(self.call_ok("GET", "/v1/habitica", schema="Habitica")["state"], "off")
 
     def test_connecting_and_disconnecting(self):
