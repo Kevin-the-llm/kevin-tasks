@@ -8,6 +8,7 @@ import threading
 from kevintasks.api.auth import LoginCheckDown, user_id_for
 from kevintasks.api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from kevintasks.api.server import Services, make_api_server
+from kevintasks.google.client import GoogleTasksClient
 from kevintasks.housekeeping import Housekeeping
 from kevintasks.metrics import Registry
 from kevintasks.models import Person
@@ -16,6 +17,7 @@ from kevintasks.store.changes import ChangeStore
 from kevintasks.store.crypto import Keyring
 from kevintasks.store.database import Database
 from kevintasks.store.debug_reports import DebugReportStore
+from kevintasks.store.google_import import GoogleImporter
 from kevintasks.store.lists import ListStore
 from kevintasks.store.people import PeopleStore
 from kevintasks.store.task_finishing import TaskFinisher
@@ -46,6 +48,11 @@ def run_housekeeping(service):
     Housekeeping(services.tasks, services.changes, services.answers).run_once()
 
 
+def refuse_to_open(_request, timeout):
+    """Keeps tests away from the internet."""
+    raise OSError(f"No internet in {timeout} seconds")
+
+
 def make_database():
     """Makes an empty store in memory."""
     return Database(":memory:", Keyring(STORE_KEY))
@@ -71,6 +78,8 @@ class ServiceForTests:
             tasks=tasks,
             task_mover=TaskMover(tasks),
             task_finisher=TaskFinisher(tasks, people),
+            google=GoogleTasksClient(refuse_to_open),
+            google_importer=GoogleImporter(self.database, lists, tasks),
             changes=changes,
             answers=AnswerStore(self.database),
             debug_reports=DebugReportStore(debug_folder.name),

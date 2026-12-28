@@ -8,6 +8,7 @@ from pathlib import Path
 from .api.auth import LibreChatAuth, open_without_redirects, parse_owners
 from .api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from .api.server import Services, make_api_server, make_metrics_server
+from .google.client import GoogleTasksClient
 from .housekeeping import Housekeeping
 from .logjson import log
 from .metrics import Registry
@@ -16,6 +17,7 @@ from .store.changes import ChangeStore
 from .store.crypto import Keyring
 from .store.database import Database
 from .store.debug_reports import DebugReportStore
+from .store.google_import import GoogleImporter
 from .store.lists import ListStore
 from .store.people import PeopleStore
 from .store.task_finishing import TaskFinisher
@@ -68,6 +70,8 @@ def make_services(environment):
         tasks=tasks,
         task_mover=TaskMover(tasks),
         task_finisher=TaskFinisher(tasks, people),
+        google=GoogleTasksClient(open_without_redirects()),
+        google_importer=GoogleImporter(database, lists, tasks),
         changes=changes,
         answers=AnswerStore(database),
         debug_reports=DebugReportStore(find_debug_folder(environment)),

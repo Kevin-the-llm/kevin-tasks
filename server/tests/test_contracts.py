@@ -21,6 +21,9 @@ PATHS_WITHOUT_LOGIN = {"/v1/health"}
 CALLS_WITHOUT_KEY = {
     # A second copy of a report does no harm.
     ("/v1/debug-reports", "post"),
+    # The first changes nothing, and the second adds each task once.
+    ("/v1/google/lists", "post"),
+    ("/v1/google/import", "post"),
 }
 
 

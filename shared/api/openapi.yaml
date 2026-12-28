@@ -515,6 +515,59 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/google/lists:
+    post:
+      summary: The person's task lists at Google.
+      description: >
+        The phone signs in at Google and gets an access token that can only read
+        tasks and ends after about an hour. The service uses it for this one call.
+        It is not kept, and never in a log. This call has no Idempotency-Key,
+        because it changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/GoogleAccess"}
+      responses:
+        "200":
+          description: The lists, in Google's order.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GoogleLists"}
+        "400": {$ref: "#/components/responses/GoogleRefused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "502": {$ref: "#/components/responses/GoogleDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/google/import:
+    post:
+      summary: Bring in the tasks of one list at Google. Nothing there changes.
+      description: >
+        They go into the list that this one went to before, or else into one with
+        the same title that nothing came into yet, or into a new one. A task that
+        came in before stays as it is here, also when it was deleted here. This can
+        take two minutes. The access token is not kept, and never in a log.
+
+
+        This call has no Idempotency-Key, because it can be sent again anyway.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/GoogleImportRequest"}
+      responses:
+        "200":
+          description: What was done.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GoogleImportReport"}
+        "400": {$ref: "#/components/responses/GoogleRefused"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "409": {$ref: "#/components/responses/Refused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "502": {$ref: "#/components/responses/GoogleDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
   /v1/debug-reports:
     post:
       summary: Send the app's own log, to find out what went wrong.
@@ -598,6 +651,21 @@ components:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
           example: {error: A time needs a date., code: needs_date}
+    GoogleRefused:
+      description: >
+        A field is wrong. With the code google_sign_in it is the access token: it
+        ended, or it may not read tasks. The person's Kevin login is fine.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: Google asks you to sign in again., code: google_sign_in}
+    GoogleDown:
+      description: Google doesn't answer. Everything else still works.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: "Google can't be reached right now. Try again in a minute.",
+                    code: google_down}
     LoginCheckDown:
       description: >
         The service couldn't ask LibreChat whose login this is (LibreChat is
@@ -889,6 +957,46 @@ components:
         task_ids:
           type: array
           description: The tasks that changed. One that is not in tasks was deleted.
+          items: {type: string}
+
+    GoogleAccess:
+      type: object
+      required: [access_token]
+      properties:
+        access_token: {type: string, minLength: 1, maxLength: 4096}
+
+    GoogleLists:
+      type: object
+      required: [lists]
+      properties:
+        lists:
+          type: array
+          items:
+            type: object
+            required: [google_id, title]
+            properties:
+              google_id: {type: string}
+              title: {type: string}
+
+    GoogleImportRequest:
+      type: object
+      required: [access_token, google_list_id]
+      properties:
+        access_token: {type: string, minLength: 1, maxLength: 4096}
+        google_list_id: {type: string, minLength: 1, maxLength: 1000}
+
+    GoogleImportReport:
+      type: object
+      required: [list_id, added_count, known_count, to_check]
+      properties:
+        list_id: {type: string}
+        added_count: {type: integer, minimum: 0}
+        known_count: {type: integer, minimum: 0}
+        to_check:
+          description: >
+            The new open tasks with a date. At Google they may have a time or
+            repeat, which Google doesn't hand over.
+          type: array
           items: {type: string}
 
     NewDebugReport:
