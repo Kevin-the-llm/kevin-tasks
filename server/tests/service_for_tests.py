@@ -16,6 +16,7 @@ from kevintasks.store.changes import ChangeStore
 from kevintasks.store.crypto import Keyring
 from kevintasks.store.database import Database
 from kevintasks.store.debug_reports import DebugReportStore
+from kevintasks.store.lists import ListStore
 from kevintasks.store.people import PeopleStore
 
 STORE_KEY = bytes(range(32))
@@ -60,6 +61,7 @@ class ServiceForTests:
             auth=self.auth,
             database=self.database,
             people=PeopleStore(self.database, changes, "Europe/Paris"),
+            lists=ListStore(self.database, changes),
             changes=changes,
             answers=AnswerStore(self.database),
             debug_reports=DebugReportStore(debug_folder.name),

@@ -18,7 +18,9 @@ from ..store.answers import AnswerStore
 from ..store.changes import ChangeStore
 from ..store.database import Database
 from ..store.debug_reports import DebugReportStore
+from ..store.lists import ListStore
 from ..store.people import PeopleStore
+from ..store.problems import NotFound, Refused
 from . import debug_calls, validate
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import PATHS_WITHOUT_LOGIN, ROUTES
@@ -28,6 +30,7 @@ from .errors import (
     bad_request,
     login_check_down,
     not_found,
+    refused,
     sign_in_again,
 )
 from .routing import compile_routes, find_route
@@ -49,6 +52,7 @@ class Services:
     auth: LibreChatAuth
     database: Database
     people: PeopleStore
+    lists: ListStore
     changes: ChangeStore
     answers: AnswerStore
     debug_reports: DebugReportStore
@@ -141,6 +145,10 @@ class ApiRequest(BaseHTTPRequestHandler):
             status, body = self._answer_once(route)
         except ApiError as error:
             self.send_error_json(error)
+        except NotFound:
+            self.send_error_json(not_found())
+        except Refused as problem:
+            self.send_error_json(refused(problem.code))
         except (BrokenPipeError, ConnectionResetError):
             raise
         except Exception as error:  # Any bug must still get an answer.
@@ -181,7 +189,9 @@ class ApiRequest(BaseHTTPRequestHandler):
         if person is None:
             raise sign_in_again()
         if not self.services.people.knows(person):
-            self.services.people.remember(person)
+            with self.services.database.transaction():
+                self.services.people.remember(person)
+                self.services.lists.ensure_default(person.id)
         self.person = person
         self._count_post_quantum()
 

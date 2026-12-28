@@ -874,7 +874,9 @@ components:
         settings: {$ref: "#/components/schemas/Settings"}
         lists:
           type: array
-          description: All of the person's lists, in order.
+          description: >
+            All of the person's lists, in order. The tasks that the app keeps of any
+            other list have to go.
           items: {$ref: "#/components/schemas/List"}
         list_ids:
           type: array
