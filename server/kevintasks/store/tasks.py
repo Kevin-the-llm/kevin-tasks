@@ -114,7 +114,10 @@ class TaskStore:
             check_fits(task, has_subtasks=False)
             self._check_room(user_id)
             self.check_room_in_list(task.list_id, [task])
-            task = dataclasses.replace(task, position=self._top_of(task.list_id, task.parent_id))
+            task = dataclasses.replace(
+                task,
+                position=self._top_of(task.list_id, task.parent_id),
+                repeat_start=_repeat_start(task))
             self.insert(user_id, task)
             return self.get(user_id, task.id), True
 
@@ -145,6 +148,8 @@ class TaskStore:
             task = self.get(user_id, task_id)
             changed = dataclasses.replace(task, **self._with_star(task, fields))
             check_fits(changed, has_subtasks=bool(self.list_subtasks(task_id)))
+            if (changed.rrule, changed.date) != (task.rrule, task.date):
+                changed = dataclasses.replace(changed, repeat_start=_repeat_start(changed))
             return self.save(user_id, changed)
 
     def _with_star(self, task, fields):
@@ -169,7 +174,19 @@ class TaskStore:
             raise Refused("repeats_with_subtasks")
         if parent.completed_at is None:
             return parent
-        return self.save(user_id, dataclasses.replace(parent, completed_at=None))
+        return self.save_opened(user_id, parent)
+
+    def save_opened(self, user_id, task):
+        """Opens a finished task, and returns it.
+
+        A finished copy of a repeating task then becomes a task of its own."""
+        return self.save(user_id, dataclasses.replace(
+            task, completed_at=None, series_id=None, series_next_date=None))
+
+    def remove(self, user_id, task_id):
+        """Removes a task for good. It can't be restored."""
+        self.database.execute("DELETE FROM tasks WHERE id = ? AND owner_id = ?", (task_id, user_id))
+        self.changes.add_task(user_id, task_id)
 
     def delete(self, user_id, task_id):
         """Deletes a task and its subtasks. They can be restored for 30 days."""
@@ -270,6 +287,13 @@ def check_fits(task, has_subtasks):
         raise Refused("repeats_with_deadline")
     if has_subtasks or task.parent_id is not None:
         raise Refused("repeats_with_subtasks")
+
+
+def _repeat_start(task):
+    """Returns the day that a task's rule counts from, or None without a rule."""
+    if task.rrule is None:
+        return None
+    return task.date
 
 
 def _data_place(task_id):

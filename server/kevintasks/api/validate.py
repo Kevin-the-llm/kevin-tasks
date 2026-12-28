@@ -1,9 +1,11 @@
 """Checks what the app sends. Every error message is safe to show."""
 
 import datetime
+import re
 import urllib.parse
 import uuid
 
+from ..repeats import RULE_DAY_FORMAT, read_rule
 from ..times import DAY_FORMAT, known_time_zones
 from .errors import bad_request
 
@@ -189,11 +191,56 @@ def links(name, value):
     return tuple(checked_fields(link, LINK_CHECKS, required=LINK_CHECKS) for link in value)
 
 
+RULE_PARTS = {
+    "FREQ": re.compile("DAILY|WEEKLY|MONTHLY|YEARLY"),
+    "INTERVAL": re.compile("[1-9][0-9]{0,2}"),
+    "COUNT": re.compile("[1-9][0-9]{0,3}"),
+    "UNTIL": re.compile("[0-9]{8}"),
+    "BYDAY": re.compile("(-1|[1-5])?(MO|TU|WE|TH|FR|SA|SU)(,(MO|TU|WE|TH|FR|SA|SU))*"),
+    "BYMONTHDAY": re.compile("-1|[1-9]|[12][0-9]|3[01]"),
+}
+
+
 def repeat_rule(name, value):
-    """The field must be null until tasks can repeat."""
-    if value is not None:
-        raise bad_request(f"{name} can't be set yet")
-    return None
+    """The field must be a rule that the app can make, or null.
+
+    Each of these gives dates for ever. Other rules can give none, and looking for
+    the next one would then take seconds."""
+    if value is None:
+        return None
+    problem = bad_request(f"{name} is not a repeat rule that can be sent")
+    try:
+        parts = read_rule(text_up_to(500)(name, value))
+    except ValueError:
+        raise problem from None
+    for part, text in parts.items():
+        if part not in RULE_PARTS or not RULE_PARTS[part].fullmatch(text):
+            raise problem
+    frequency = parts.get("FREQ")
+    weekdays = parts.get("BYDAY", "")
+    has_number = weekdays[:1].isdigit() or weekdays.startswith("-")
+    if frequency is None or ("COUNT" in parts and "UNTIL" in parts):
+        raise problem
+    if weekdays and frequency not in ("WEEKLY", "MONTHLY"):
+        raise problem
+    if weekdays and has_number != (frequency == "MONTHLY"):
+        raise problem
+    if has_number and ("," in weekdays or "BYMONTHDAY" in parts):
+        raise problem
+    if "BYMONTHDAY" in parts and frequency != "MONTHLY":
+        raise problem
+    if "UNTIL" in parts and not _is_rule_day(parts["UNTIL"]):
+        raise problem
+    return value
+
+
+def _is_rule_day(text):
+    """Returns whether text is a day like 20270131."""
+    try:
+        datetime.datetime.strptime(text, RULE_DAY_FORMAT)
+    except ValueError:
+        return False
+    return True
 
 
 TASK_CHECKS = {

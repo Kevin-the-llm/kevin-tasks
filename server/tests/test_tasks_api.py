@@ -115,7 +115,7 @@ class NewTaskTest(TasksTestCase):
                 {"deadline": "soon"}, {"starred": 1}, {"links": [{"url": "javascript:alert(1)", "title": ""}]},
                 {"links": [{"url": "https://example.com"}]}, {"links": ["https://example.com"]},
                 {"links": [{"url": "https://e.com", "title": ""}] * 21}, {"parent_id": "x"}, {"id": "x"},
-                {"rrule": "FREQ=DAILY", "date": "2027-01-04"}):
+                {"rrule": "FREQ=HOURLY", "date": "2027-01-04"}):
             with self.subTest(fields=str(fields)[:60]):
                 body = {"id": MILK, "list_id": self.list_id, "title": "Milk", **fields}
                 self.assert_refused(400, "POST", "/v1/tasks", body)

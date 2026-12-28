@@ -3,8 +3,10 @@
 import dataclasses
 
 from ..models import Task
+from ..store.problems import NotRepeating
 from ..times import format_seconds
 from . import validate
+from .errors import bad_request
 
 # What only the store needs to know.
 HIDDEN_FIELDS = ("deleted_at", "repeat_start", "series_id", "series_next_date")
@@ -57,8 +59,18 @@ def move_task(request):
 
 def complete_task(request):
     """POST /v1/tasks/{id}/complete"""
-    validate.on_date(request.read_json())
-    tasks = request.services.task_finisher.complete(request.person.id, request.path_values["id"])
+    date = validate.on_date(request.read_json())
+    tasks = request.services.task_finisher.complete(request.person.id, request.path_values["id"], date)
+    return 200, write_tasks(tasks)
+
+
+def skip_task(request):
+    """POST /v1/tasks/{id}/skip"""
+    date = validate.on_date(request.read_json())
+    try:
+        tasks = request.services.task_finisher.skip(request.person.id, request.path_values["id"], date)
+    except NotRepeating:
+        raise bad_request("this task does not repeat") from None
     return 200, write_tasks(tasks)
 
 
@@ -101,6 +113,7 @@ ROUTES = [
     ("DELETE", "/v1/tasks/{id}", delete_task),
     ("POST", "/v1/tasks/{id}/move", move_task),
     ("POST", "/v1/tasks/{id}/complete", complete_task),
+    ("POST", "/v1/tasks/{id}/skip", skip_task),
     ("POST", "/v1/tasks/{id}/reopen", reopen_task),
     ("POST", "/v1/tasks/{id}/restore", restore_task),
     ("GET", "/v1/completed", get_completed),
