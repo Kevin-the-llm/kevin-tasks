@@ -60,10 +60,19 @@ class TaskMoves {
     final parent = _parentOf(target);
     if (parent != null && !_fitsUnder(task, parent)) return null;
     if (dropPlace == DropPlace.under && parent == null) return _under(task, target);
-    if (dropPlace != DropPlace.above) return _placeAfter(target, target);
+    if (dropPlace != DropPlace.above) return _below(task, target);
     final others = _group(target).where((other) => other.id != task.id).toList();
     final index = others.indexWhere((other) => other.id == target.id);
     return _placeAfter(target, index < 1 ? null : others[index - 1]);
+  }
+
+  /// The place that comes next on the screen. Below a task that shows subtasks, that
+  /// is the place of its first one.
+  TaskPlace? _below(Task task, Task target) {
+    final shownSubtasks = data.openSubtasks(target).where((other) => other.id != task.id);
+    if (shownSubtasks.isEmpty) return _placeAfter(target, target);
+    if (!_fitsUnder(task, target)) return null;
+    return TaskPlace(listId: target.listId, parentId: target.id);
   }
 
   /// The place after the other subtasks of [parent].

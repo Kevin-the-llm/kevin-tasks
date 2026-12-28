@@ -142,6 +142,24 @@ void main() {
     expect(home.book.findTask('demo-form')!.parentId, isNull);
   });
 
+  testWidgets('below a task with subtasks is the place of its first one', (tester) async {
+    final home = FakeTasksApi(now: testNow);
+    await openTasks(tester, phoneSize, home);
+    await _dragTo(tester, 'Send the school form', _below(tester, 'Plan the trip to Lyon'));
+    expect(_titlesOnScreen(tester), [
+      'Water the plants',
+      'Plan the trip to Lyon',
+      'Send the school form',
+      'Book the train',
+      'Choose a hotel',
+    ]);
+    expect(home.book.findTask('demo-form')!.parentId, 'demo-trip');
+
+    final before = _titlesOnScreen(tester);
+    await _dragTo(tester, 'Water the plants', _below(tester, 'Plan the trip to Lyon'));
+    expect(_titlesOnScreen(tester), before);
+  });
+
   testWidgets('a task that can not be a subtask stays where it is', (tester) async {
     final home = FakeTasksApi(now: testNow);
     await openTasks(tester, phoneSize, home);
