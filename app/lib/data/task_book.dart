@@ -118,7 +118,7 @@ class TaskBook {
     if (existing != null) return existing;
     var listId = _getList(fields['list_id']! as String).id;
     final parentId = fields['parent_id'] as String?;
-    if (parentId != null) listId = _openParent(parentId).listId;
+    if (parentId != null) listId = _checkParent(parentId).listId;
     final others = group(listId, parentId);
     final empty = Task(
       id: taskId,
@@ -128,6 +128,7 @@ class TaskBook {
     );
     final task = empty.changed(_withStar(empty, {...fields, 'list_id': listId}, now));
     _checkFits(task, hasSubtasks: false);
+    if (parentId != null) _openParent(parentId);
     _noteRepeatStart(task);
     return _tasks[taskId] = task;
   }
@@ -188,12 +189,13 @@ class TaskBook {
     final parentId = place.parentId;
     if (parentId != null) {
       if (ownSubtasks.isNotEmpty || parentId == taskId) throw _refuse('too_deep');
-      listId = (task.isCompleted ? _checkParent(parentId) : _openParent(parentId)).listId;
+      listId = _checkParent(parentId).listId;
     }
     final moved = task.changed({'list_id': listId, 'parent_id': parentId});
     _checkFits(moved, hasSubtasks: ownSubtasks.isNotEmpty);
     final others = group(listId, parentId).where((other) => other.id != taskId).toList();
     final ids = _insertAfter([for (final other in others) other.id], taskId, place.previousId);
+    if (parentId != null && !task.isCompleted) _openParent(parentId);
     for (final subtask in ownSubtasks) {
       _tasks[subtask.id] = subtask.changed({'list_id': listId});
     }
@@ -220,7 +222,7 @@ class TaskBook {
     final following = _followingDate(task, today ?? dayOf(now));
     if (following == null) return _finish(task, now);
     final copy = task.changed({
-      'id': '${task.id}-${writeDay(date!)}',
+      'id': _nameCopy(task.id, date!),
       'rrule': null,
       'completed_at': writeMoment(now),
       'revision': 1,
@@ -231,6 +233,16 @@ class TaskBook {
       copy,
       _save(task, {'date': writeDay(following)}),
     ];
+  }
+
+  /// The id of the finished copy for [date]. It is the same each time, unless that
+  /// copy was opened again and is a task of its own now.
+  String _nameCopy(String seriesId, DateTime date) {
+    var copyId = '$seriesId-${writeDay(date)}';
+    while (_tasks.containsKey(copyId) && _origins[copyId]?.seriesId != seriesId) {
+      copyId = '$copyId-again';
+    }
+    return copyId;
   }
 
   /// Moves a repeating task to its next date without finishing it.
@@ -297,13 +309,18 @@ class TaskBook {
     if (existing != null) return [existing];
     final deleted = _deleted[taskId];
     if (deleted == null) throw _missing;
-    final parentId = deleted.task.parentId;
-    if (parentId != null) deleted.task.isCompleted ? _get(parentId) : _openParent(parentId);
+    var task = deleted.task;
+    final parentId = task.parentId;
+    if (parentId != null) {
+      // The parent can have moved to another list in the meantime.
+      final parent = task.isCompleted ? _get(parentId) : _openParent(parentId);
+      task = task.changed({'list_id': parent.listId});
+    }
     final together = [
       for (final other in _deleted.values)
         if (other.batch == deleted.batch && other.task.parentId == taskId) other.task,
     ];
-    final restored = [deleted.task, ...together];
+    final restored = [task, ...together];
     restored.forEach(put);
     return restored;
   }

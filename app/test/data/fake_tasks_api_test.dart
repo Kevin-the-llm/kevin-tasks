@@ -122,6 +122,47 @@ void main() {
     expect(find(copy.id).isCompleted, isFalse);
   });
 
+  test('a subtask comes back to where its parent is now', () async {
+    final subtask = ids('demo-tasks', 'demo-trip').first;
+    await api.deleteTask(subtask, key: 'k');
+    await move('demo-trip', list: 'demo-groceries');
+    await api.restoreTask(subtask, key: 'k');
+
+    expect(ids('demo-groceries', 'demo-trip'), contains(subtask));
+  });
+
+  test('a finished copy that opened again is not written over', () async {
+    final plants = find('demo-plants');
+    final [copy, _] = await api.completeTask(plants.id, plants.date, key: 'k');
+    await api.completeTask(plants.id, find(plants.id).date, key: 'k');
+    await api.reopenTask(copy.id, key: 'k');
+    await change(plants.id, {'date': writeDay(plants.date!)});
+    final [secondCopy, _] = await api.completeTask(plants.id, plants.date, key: 'k');
+
+    expect(secondCopy.id, isNot(copy.id));
+    expect(find(copy.id).isCompleted, isFalse);
+  });
+
+  test('a refused change leaves the finished parent finished', () async {
+    await api.completeTask('demo-trip', null, key: 'k');
+
+    await expectLater(
+      move('demo-plants', under: 'demo-trip'),
+      _refusesWith('repeats_with_subtasks'),
+    );
+    final fields = {
+      'id': 'new',
+      'list_id': 'demo-tasks',
+      'parent_id': 'demo-trip',
+      'title': 'Pack',
+    };
+    await expectLater(
+      api.addTask({...fields, 'time': '18:00'}, key: 'k'),
+      _refusesWith('needs_date'),
+    );
+    expect(find('demo-trip').isCompleted, isTrue);
+  });
+
   test('a task moves with its subtasks, and only where it fits', () async {
     await move('demo-trip', list: 'demo-groceries', after: 'demo-apples');
     expect(ids('demo-groceries'), ['demo-apples', 'demo-trip', 'demo-butter']);

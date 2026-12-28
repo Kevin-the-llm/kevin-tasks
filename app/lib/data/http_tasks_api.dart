@@ -15,10 +15,8 @@ class HttpTasksApi implements TasksApi {
   final KevinSession session;
 
   @override
-  Future<Person> me() async {
-    final answer = await _call('GET', '/v1/me', (answer) => answer['user']);
-    return Person.fromJson(answer as Map<String, Object?>);
-  }
+  Future<Person> me() =>
+      _call('GET', '/v1/me', (answer) => Person.fromJson(answer['user'] as Map<String, Object?>));
 
   @override
   Future<Connection> connection() => _call('GET', '/v1/connection', Connection.fromJson);

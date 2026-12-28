@@ -63,6 +63,12 @@ void main() {
     expect(sent.headers['Idempotency-Key'], hasKey ? 'k' : null, reason: request);
   }
 
+  test('an answer without a person is refused in words', () async {
+    http.answer(200, '{}');
+
+    await expectLater(api.me(), throwsA(isA<TasksRefused>()));
+  });
+
   test('the calls that read', () async {
     await check('Me', 'GET /v1/me', api.me);
     await check('Connection', 'GET /v1/connection', api.connection);
