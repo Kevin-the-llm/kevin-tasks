@@ -179,6 +179,7 @@ Future<void> _changeSettings(WidgetTester tester) async {
 /// Brings in the lists that the demo has at Google, and leaves the check for later.
 Future<void> _importFromGoogle(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Import from Google Tasks'));
+  await _tapWhenShown(tester, find.text('Sign in with Google'));
   await _tapWhenShown(tester, find.widgetWithText(FilledButton, 'Import'));
   await _waitFor(tester, find.text('Put the bins out'));
   await _tapWhenShown(tester, find.widgetWithText(InputChip, 'Star'));

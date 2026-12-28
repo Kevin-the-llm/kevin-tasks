@@ -39,14 +39,7 @@ class GoogleImportScreen extends StatefulWidget {
 
 class _GoogleImportScreenState extends State<GoogleImportScreen> {
   late final _import = GoogleImport(widget.data, widget.access);
-  bool _isBusy = true;
-
-  @override
-  void initState() {
-    super.initState();
-    // Not before the first frame, because it can show a message.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _findLists());
-  }
+  bool _isBusy = false;
 
   @override
   void dispose() {
@@ -66,12 +59,6 @@ class _GoogleImportScreenState extends State<GoogleImportScreen> {
     }
     if (mounted) setState(() => _isBusy = false);
     return answer;
-  }
-
-  Future<void> _findLists() async {
-    final isAllowed = await _run(_import.findLists);
-    // The person said no at Google.
-    if (isAllowed == false && mounted) Navigator.of(context).pop();
   }
 
   Future<void> _bringIn() async {
@@ -100,7 +87,17 @@ class _GoogleImportScreenState extends State<GoogleImportScreen> {
   List<Widget> _buildStep() {
     final lists = _import.lists;
     if (_isBusy) return [_buildProgress()];
-    if (lists == null) return [_buildButton('Try again', _findLists)];
+    if (lists == null) {
+      return [
+        SignInButton(
+          label: 'Sign in with Google',
+          note:
+              'Kevin Tasks never sees your Google password. It can only read your tasks, and '
+              'nothing changes at Google.',
+          onPressed: () => _run(_import.findLists),
+        ),
+      ];
+    }
     if (_import.isDone) return _buildReport();
     if (lists.isEmpty) return const [EmptyWords('There are no lists at Google.')];
     return [
