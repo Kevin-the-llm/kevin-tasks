@@ -28,6 +28,10 @@ void main() {
         .map((l) => l.split(RegExp(r'\s+')).last)
         .toSet();
     expect(have.difference(want), isEmpty, reason: 'fonts the engine no longer asks for');
-    expect(want.difference(have), isEmpty, reason: 'fonts the engine asks for that are not in the list');
+    expect(
+      want.difference(have),
+      isEmpty,
+      reason: 'fonts the engine asks for that are not in the list',
+    );
   });
 }

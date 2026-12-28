@@ -1,0 +1,112 @@
+// The seam between the screens and the data. HttpTasksApi talks to the tasks
+// service. FakeTasksApi powers the demo and the tests.
+import 'package:kevin_sign_in/kevin_sign_in.dart';
+
+import 'debug_report.dart';
+import 'models.dart';
+
+export 'package:kevin_sign_in/kevin_sign_in.dart' show HomeStream, NoAnswer, NotHome, SignInAgain;
+
+/// The service said no. [message] is written for the person.
+class TasksRefused implements Exception {
+  const TasksRefused(this.message, {this.code, this.isTemporary = false, this.isMissing = false});
+
+  final String message;
+
+  /// Why, for the app, like needs_date. Null for most.
+  final String? code;
+
+  /// True when the same call can work later, like after a restart.
+  final bool isTemporary;
+
+  /// True when the task or the list is not there, or not any more.
+  final bool isMissing;
+}
+
+/// Where a task goes: into a list, maybe under another task, and right after
+/// [previousId]. Without that it comes first.
+class TaskPlace {
+  const TaskPlace({required this.listId, this.parentId, this.previousId});
+
+  factory TaskPlace.fromJson(Map<String, Object?> json) => TaskPlace(
+    listId: json['list_id'] as String,
+    parentId: json['parent_id'] as String?,
+    previousId: json['previous_id'] as String?,
+  );
+
+  final String listId;
+  final String? parentId;
+  final String? previousId;
+
+  Map<String, Object?> toJson() => {
+    'list_id': listId,
+    'parent_id': parentId,
+    'previous_id': previousId,
+  };
+}
+
+/// Opens the stream of /v1/live. [lastId] is the last change that the app has seen.
+typedef OpenLive = Future<HomeStream> Function(String? lastId);
+
+/// One method per call in shared/api/openapi.yaml. Each can throw [SignInAgain],
+/// [TasksRefused] or [NotHome]. The names in a map of fields are the API's. A
+/// change has a key: home does each key once, however often it is sent.
+abstract class TasksApi {
+  Future<Person> me();
+
+  /// How the app reaches home.
+  Future<Connection> connection();
+
+  /// Returns all of the settings.
+  Future<TaskSettings> changeSettings(Map<String, Object?> fields);
+
+  /// The names of the time zones that home knows.
+  Future<List<String>> zones();
+
+  /// What changed since [cursor], or everything without one.
+  Future<Changes> sync(String? cursor);
+
+  /// Null when there is nobody who would say something, as in the demo.
+  OpenLive? get openLive;
+
+  /// [fields] has the id and the title.
+  Future<TaskList> addList(Map<String, Object?> fields, {required String key});
+
+  Future<TaskList> changeList(String listId, Map<String, Object?> fields, {required String key});
+
+  /// Puts a list right after [previousId], or first without one.
+  Future<TaskList> moveList(String listId, String? previousId, {required String key});
+
+  /// Deletes a list and its tasks. That can't be undone.
+  Future<void> deleteList(String listId, {required String key});
+
+  /// Deletes the finished tasks of a list. Returns how many.
+  Future<int> clearCompleted(String listId, {required String key});
+
+  /// [fields] has the id, the list_id and the title, and maybe more.
+  Future<Task> addTask(Map<String, Object?> fields, {required String key});
+
+  Future<Task> changeTask(String taskId, Map<String, Object?> fields, {required String key});
+
+  Future<Task> moveTask(String taskId, TaskPlace place, {required String key});
+
+  /// Finishes a task. [date] is the one that the app shows. This and the next
+  /// three return every task that changed.
+  Future<List<Task>> completeTask(String taskId, DateTime? date, {required String key});
+
+  /// Moves a repeating task to its next date without finishing it.
+  Future<List<Task>> skipTask(String taskId, DateTime date, {required String key});
+
+  Future<List<Task>> reopenTask(String taskId, {required String key});
+
+  /// Brings back a deleted task, with its subtasks.
+  Future<List<Task>> restoreTask(String taskId, {required String key});
+
+  Future<void> deleteTask(String taskId, {required String key});
+
+  /// The finished tasks of a list, a page at a time.
+  Future<CompletedPage> completed(String listId, {String? before});
+
+  /// Sends the app's own log home.
+  Future<void> sendDebugReport(NewDebugReport report);
+}

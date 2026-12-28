@@ -15,10 +15,7 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(title),
         actions: [
-          TextButton(
-            onPressed: () => askToSignOut(context, signIn),
-            child: const Text('Sign out'),
-          ),
+          TextButton(onPressed: () => askToSignOut(context, signIn), child: const Text('Sign out')),
         ],
       ),
       body: const Center(child: Text('Nothing here yet.')),
