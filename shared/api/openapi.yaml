@@ -751,6 +751,7 @@ paths:
         "400": {$ref: "#/components/responses/HabiticaRefused"}
         "401": {$ref: "#/components/responses/SignIn"}
         "404": {$ref: "#/components/responses/NoHabit"}
+        "409": {$ref: "#/components/responses/Refused"}
         "502": {$ref: "#/components/responses/HabiticaDown"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
     delete:
@@ -766,6 +767,7 @@ paths:
         "400": {$ref: "#/components/responses/HabiticaRefused"}
         "401": {$ref: "#/components/responses/SignIn"}
         "404": {$ref: "#/components/responses/NoHabit"}
+        "409": {$ref: "#/components/responses/Refused"}
         "502": {$ref: "#/components/responses/HabiticaDown"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
@@ -973,7 +975,8 @@ components:
         deadline. needs_date: a time or a rule without a date. too_deep: a subtask
         under a subtask, or a parent that would become one. default_list: deleting
         the default list. habitica_list: deleting the list that new tasks from
-        Habitica go to, or keeping it out of Habitica. too_many: more than 100,000 tasks, 20,000 open ones in a
+        Habitica go to, or keeping it out of Habitica. shared_habit: changing a Habit
+        of a challenge or a group. too_many: more than 100,000 tasks, 20,000 open ones in a
         list, or 500 lists.
       content:
         application/json:

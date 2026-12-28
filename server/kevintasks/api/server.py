@@ -91,6 +91,8 @@ class Services:
     # None turns Habitica off.
     habitica_client: HabiticaClient | None = None
     habitica_syncer: HabiticaSyncer | None = None
+    # The (account, id) of tasks at Habitica that are Habits.
+    known_habits: set = dataclasses.field(default_factory=set)
     # What Kevin's other services prove themselves with. None turns their calls off.
     service_secret: str | None = None
     live_connections: LiveConnections = dataclasses.field(default_factory=LiveConnections)

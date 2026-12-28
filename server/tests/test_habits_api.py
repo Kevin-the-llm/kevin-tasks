@@ -106,10 +106,38 @@ class HabitsTest(HabiticaTestCase):
             with self.subTest(method=method, path=path):
                 self.assert_refused(404, method, path, body)
 
+    def test_other_tasks_are_left_alone(self):
+        self.connect()
+        for kind in ("todo", "daily"):
+            item = self.habitica.add("Tea", type=kind)
+            before = dict(item)
+            for method, path, body in CALLS[2:]:
+                with self.subTest(kind=kind, method=method, path=path):
+                    self.assert_refused(404, method, path.replace(NO_SUCH_ID, item["id"]), body)
+            self.assertEqual(self.habitica.items[item["id"]], before)
+
+    def test_a_habit_of_a_challenge_can_only_be_scored(self):
+        self.connect()
+        item = self.habitica.add("Take the stairs", type="habit", challenge={"id": "c"})
+        path = f"{HABITS}/{item['id']}"
+        self.assert_refused(409, "PATCH", path, {"title": "Tea"}, code="shared_habit")
+        self.assert_refused(409, "DELETE", path, code="shared_habit")
+        self.score(item, "up")
+        self.assertEqual((item["text"], item["counterUp"]), ("Take the stairs", 1))
+
+    def test_a_tap_on_a_known_habit_is_one_call(self):
+        self.connect()
+        item = self.habitica.add("Drink water", type="habit")
+        self.list_habits()
+        self.habitica.calls.clear()
+        self.score(item, "up")
+        self.assertEqual(self.habitica.calls, [("POST", f"/tasks/{item['id']}/score/up")])
+
     def test_problems_of_habitica(self):
         self.connect()
         item = self.habitica.add("Drink water", type="habit")
         path = f"{HABITS}/{item['id']}/score"
+        self.list_habits()
         # The second one answers the question whether the login is still right.
         self.habitica.next_errors = [401, 401]
         self.assert_refused(400, "POST", path, {"direction": "up"}, code="habitica_refused")

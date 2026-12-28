@@ -27,6 +27,7 @@ REFUSALS = {
     "habitica_list": "New tasks from Habitica go to this list. Pick another list for them first.",
     "needs_date": "A time or a repeat needs a date.",
     "repeats_with_deadline": "A repeating task can't have a deadline.",
+    "shared_habit": "A challenge or a group has this Habit, so it can only be scored.",
     "subtask_repeats": "A subtask can't repeat.",
     "too_deep": "A subtask can't have subtasks.",
     "too_many": "There is no room for more.",
