@@ -2,6 +2,7 @@
 
 import io
 import json
+import time
 import unittest
 import unittest.mock
 import urllib.error
@@ -234,6 +235,10 @@ class GoogleApiTest(TasksTestCase):
     def test_the_token_and_the_words_are_in_no_log(self):
         with unittest.mock.patch("sys.stdout", io.StringIO()) as output:
             self.import_list()
+            # The server answers first, and writes its log line after that.
+            deadline = time.monotonic() + 5
+            while "/v1/google/import" not in output.getvalue() and time.monotonic() < deadline:
+                time.sleep(0.01)
         self.assertIn("/v1/google/import", output.getvalue())
         for private in (TOKEN, HOME, "Trip"):
             self.assertNotIn(private, output.getvalue())
