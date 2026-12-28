@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
 import '../data/tasks_data.dart';
+import '../platform/reminder_watch.dart';
 import 'add_task.dart';
 import 'day_words.dart';
 import 'list_choice.dart';
 import 'list_menu.dart';
 import 'list_view.dart';
 import 'look.dart';
+import 'reminder_banner.dart';
 import 'settings_screen.dart';
 import 'widgets.dart';
 
@@ -16,9 +18,12 @@ import 'widgets.dart';
 const _wideFrom = 840.0;
 
 class TasksScreen extends StatefulWidget {
-  const TasksScreen({super.key, required this.data, required this.onSignOut});
+  const TasksScreen({super.key, required this.data, required this.onSignOut, this.ringer});
 
   final TasksData data;
+
+  /// The reminders that the page shows itself. Null where Android shows them.
+  final PageRinger? ringer;
 
   /// Asks and signs out. The context is that of the screen with the button.
   final void Function(BuildContext context) onSignOut;
@@ -58,8 +63,11 @@ class _TasksScreenState extends State<TasksScreen> {
   }
 
   void _openSettings() {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(onSignOut: widget.onSignOut)));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(data: data, onSignOut: widget.onSignOut),
+      ),
+    );
   }
 
   /// What to show. A phone has no page with every list, and a list can be gone.
@@ -108,7 +116,7 @@ class _TasksScreenState extends State<TasksScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ListTabs(data: data, shown: shown, onShow: _show, onNewList: _makeList),
-          _AwayBanner(data: data),
+          _buildBanners(),
           Expanded(child: _buildPage(shown, hasAddButton: false)),
         ],
       ),
@@ -140,7 +148,7 @@ class _TasksScreenState extends State<TasksScreen> {
                       ],
                     ),
                   ),
-                  _AwayBanner(data: data),
+                  _buildBanners(),
                   Expanded(child: _buildPage(shown, hasAddButton: true)),
                 ],
               ),
@@ -148,6 +156,18 @@ class _TasksScreenState extends State<TasksScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// What lies over the page: that home is away, and reminders.
+  Widget _buildBanners() {
+    final ringer = widget.ringer;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _AwayBanner(data: data),
+        if (ringer != null) ReminderBanner(data: data, ringer: ringer),
+      ],
     );
   }
 

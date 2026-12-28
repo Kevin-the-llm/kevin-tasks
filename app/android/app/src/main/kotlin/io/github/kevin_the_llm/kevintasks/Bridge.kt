@@ -12,6 +12,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
+import org.json.JSONObject
 
 /** Answers the calls from Dart (lib/platform/), and calls Dart. */
 class Bridge(private val context: Context, messenger: BinaryMessenger) :
@@ -20,6 +21,9 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     private val mainThread = Handler(Looper.getMainLooper())
     private val diskThread = Executors.newSingleThreadExecutor()
     private val sealedBox = SealedBox(context)
+    private val reminders = Reminders(context)
+    private val taps = Taps(context)
+    private val notices = Notices(context)
     private val channel = MethodChannel(messenger, CHANNEL)
 
     /** The screen, or null while there is none. */
@@ -29,7 +33,13 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
         channel.setMethodCallHandler(this)
     }
 
-    /** Asks Dart to get what is new at home. Calls [whenDone] whatever comes of it. */
+    /** Opens the task of a reminder that was tapped. */
+    fun openTask(taskId: String) = channel.invokeMethod("openTask", mapOf("task_id" to taskId))
+
+    /**
+     * Asks Dart to take the taps, and to get what is new at home. Calls [whenDone]
+     * whatever comes of it.
+     */
     fun sync(whenDone: () -> Unit) {
         channel.invokeMethod("sync", null, object : MethodChannel.Result {
             override fun success(result: Any?) = whenDone()
@@ -49,11 +59,37 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
             }
             "clearSealed" -> answerFromDisk(result) {
                 SyncJob.stop(context)
+                reminders.clear()
                 sealedBox.clear()
                 null
             }
             "startSyncJob" -> {
                 SyncJob.start(context)
+                result.success(null)
+            }
+            "planReminders" -> answerFromDisk(result) {
+                reminders.plan(remindersIn(call), textsIn(call, "valid_keys"))
+                null
+            }
+            "readTaps" -> answerFromDisk(result) { taps.read() }
+            "forgetTaps" -> answerFromDisk(result) {
+                taps.forget(textsIn(call, "ids"))
+                null
+            }
+            "noticeState" -> result.success(notices.state())
+            "askForNotices" -> {
+                activity?.let { notices.ask(it) }
+                result.success(null)
+            }
+            "showTestNotice" -> {
+                val title = call.argument<String>("title")!!
+                ReminderNotifier(context).showTest(title, call.argument<String>("text")!!)
+                result.success(null)
+            }
+            // The QA test calls these two.
+            "countShownReminders" -> result.success(ReminderNotifier(context).countShown())
+            "pressDone" -> {
+                ReminderNotifier(context).pressDone()
                 result.success(null)
             }
             "openLink" -> result.success(openLink(call.argument<String>("address")!!))
@@ -62,6 +98,14 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     }
 
     private fun nameIn(call: MethodCall): String = call.argument<String>("name")!!
+
+    private fun textsIn(call: MethodCall, name: String): Set<String> =
+        call.argument<List<String>>(name)!!.toSet()
+
+    private fun remindersIn(call: MethodCall): List<Reminder> {
+        val maps = call.argument<List<Map<String, Any?>>>("reminders")!!
+        return maps.map { Reminder.fromJson(JSONObject(it)) }
+    }
 
     /** Opens a web address in the browser. Another kind could start any app. */
     private fun openLink(text: String): Boolean {

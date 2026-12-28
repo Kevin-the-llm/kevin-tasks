@@ -9,6 +9,7 @@ import 'live_connection.dart';
 import 'models.dart';
 import 'outbox.dart';
 import 'pending_change.dart';
+import 'reminders.dart';
 import 'sealed_box.dart';
 import 'task_book.dart';
 import 'task_order.dart';
@@ -48,6 +49,13 @@ class TasksData extends ChangeNotifier {
 
   /// What the app has seen of the changes at home.
   String? _cursor;
+
+  /// Done once the copy on the device is read. That doesn't need home.
+  late final Future<void> opened = _openCopy();
+
+  /// Done once every change so far is kept on the device.
+  Future<void> get savedChanges => _lastSave;
+  Future<void> _lastSave = Future.value();
 
   /// Where the older finished tasks of a list go on. Null for a list that has no
   /// more. A list that nobody asked about is not in here.
@@ -153,12 +161,26 @@ class TasksData extends ChangeNotifier {
     );
   }
 
+  /// The reminders from [from] to [until], the next one first. Both are clock times.
+  List<Reminder> remindersBetween(DateTime from, DateTime until) {
+    final reminders = <Reminder>[];
+    for (final task in _book.tasks) {
+      // The date that it still shows is done.
+      if (isMovingOn(task)) continue;
+      for (final reminder in remindersOf(task, settings)) {
+        if (reminder.at.isBefore(from) || reminder.at.isAfter(until)) continue;
+        reminders.add(reminder);
+      }
+    }
+    return reminders..sort((one, other) => one.at.compareTo(other.at));
+  }
+
   /// How many changes home doesn't have yet.
   int get waitingCount => _outbox.waiting.length;
 
   /// Loads the tasks. With [listens] it also hears at once what changes at home.
   Future<void> start({bool listens = true}) async {
-    await _openCopy();
+    await opened;
     if (listens) {
       await resume();
     } else {
@@ -221,7 +243,7 @@ class TasksData extends ChangeNotifier {
   /// As with [_saveState]. A change that is sent twice for it has the same key.
   Future<void> _saveOutbox() async {
     if (_isClosed) return;
-    await _cache.writeOutbox(_outbox.changes);
+    await (_lastSave = _cache.writeOutbox(_outbox.changes));
   }
 
   /// Sends what is waiting, and loads what changed at home.
@@ -271,6 +293,14 @@ class TasksData extends ChangeNotifier {
       _nextOlder[listId] = page.nextBefore;
     }
   });
+
+  /// Changes some settings, by the names of the API. They don't wait like the
+  /// changes to tasks, so this throws when home can't be reached.
+  Future<void> changeSettings(Map<String, Object?> fields) async {
+    settings = await api.changeSettings(fields);
+    if (hasLoaded) await _saveState();
+    _drawAgain();
+  }
 
   /// Makes a list at the end. Returns its id.
   String addList(String title) {
@@ -327,6 +357,14 @@ class TasksData extends ChangeNotifier {
       'date': date == null ? null : writeDay(date),
     });
     return () => unawaited(_undo(change, () => _reopenFinished(change)));
+  }
+
+  /// Finishes a task that a reminder or the widget showed with this [date]. Does
+  /// nothing when it was finished, moved on or deleted meanwhile.
+  void completeShownTask(String taskId, DateTime? date) {
+    final task = findTask(taskId);
+    if (task == null || task.isCompleted || task.date != date) return;
+    if (!isMovingOn(task)) completeTask(task);
   }
 
   /// Opens what a change finished. Without an answer to that change, the outbox puts

@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Runs the QA test (app/integration_test/qa_test.dart) on a test phone: an
-# Android emulator that this script makes, starts and stops. Needs Flutter,
-# the Android SDK in ANDROID_HOME, and a machine with KVM (/dev/kvm).
+# Runs the QA test (app/integration_test/qa_test.dart) and the test of reminders
+# (reminders_test.dart next to it) on a test phone: an Android emulator that
+# this script makes, starts and stops. Needs Flutter, the Android SDK in
+# ANDROID_HOME, and a machine with KVM (/dev/kvm).
 #   scripts/qa-phone.sh
 set -euo pipefail
 
 phone_name="qa-phone"
 # The emulator listens on the port in this name.
 phone_serial="emulator-5554"
+app_id="io.github.kevin_the_llm.kevintasks"
 system_image="system-images;android-35;google_apis;x86_64"
 sdk_tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
@@ -73,6 +75,47 @@ wait_until_phone_is_ready() {
   done
 }
 
+count_reminders() {
+  # grep fails when it finds none, which is a good answer here.
+  "$adb" -s "$phone_serial" shell dumpsys notification --noredact |
+    grep --count "NotificationRecord.*pkg=$app_id " || true
+}
+
+wait_for_reminders() {
+  local expected_count=$1
+  local deadline=$((SECONDS + 300))
+  while [ "$(count_reminders)" -lt "$expected_count" ]; do
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      echo "The phone shows $(count_reminders) reminders and not $expected_count." >&2
+      return 1
+    fi
+    sleep 5
+  done
+}
+
+# Reminders ring with the app open, after a restart with the app closed, and
+# at the new clock time when the time zone changes.
+check_reminders() {
+  "$adb" -s "$phone_serial" shell cmd alarm set-timezone Etc/UTC
+  # With all permissions, so that it may show notifications.
+  "$adb" -s "$phone_serial" install -g build/app/outputs/flutter-apk/app-debug.apk
+  # The usual "flutter test" removes the app at the end, and its reminders.
+  flutter drive --keep-app-running \
+    --driver=test_driver/integration_test.dart \
+    --target=integration_test/reminders_test.dart \
+    --device-id="$phone_serial" || return 1
+
+  "$adb" -s "$phone_serial" reboot
+  "$adb" -s "$phone_serial" wait-for-disconnect
+  wait_until_phone_is_ready
+  echo "Waiting for the reminder after the restart."
+  wait_for_reminders 1 || return 1
+  echo "Waiting for the reminder in another time zone."
+  # Four hours ahead, although its name has a minus.
+  "$adb" -s "$phone_serial" shell cmd alarm set-timezone Etc/GMT-4
+  wait_for_reminders 2
+}
+
 # Why Android ended the app, if it did. Flutter only says that the app is gone.
 print_phone_log() {
   echo "The end of the test phone's log:"
@@ -98,6 +141,10 @@ main() {
   start_phone
   wait_until_phone_is_ready
   if ! flutter test integration_test/qa_test.dart --device-id "$phone_serial"; then
+    print_phone_log
+    exit 1
+  fi
+  if ! check_reminders; then
     print_phone_log
     exit 1
   fi

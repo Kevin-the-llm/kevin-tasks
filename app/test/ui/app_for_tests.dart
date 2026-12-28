@@ -5,6 +5,7 @@ import 'package:kevintasks/data/fake_tasks_api.dart';
 import 'package:kevintasks/data/sealed_box.dart';
 import 'package:kevintasks/data/tasks_cache.dart';
 import 'package:kevintasks/data/tasks_data.dart';
+import 'package:kevintasks/platform/channel.dart';
 import 'package:kevintasks/ui/app.dart';
 import 'package:kevintasks/ui/look.dart';
 import 'package:kevintasks/ui/tasks_screen.dart';
@@ -20,6 +21,17 @@ void _useScreen(WidgetTester tester, Size size) {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
+  _usePhoneWithNotices(tester);
+}
+
+/// Answers like Android when the person allowed notifications.
+void _usePhoneWithNotices(WidgetTester tester) {
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(
+    platformChannel,
+    (call) async => call.method == 'noticeState' ? 'on' : null,
+  );
+  addTearDown(() => messenger.setMockMethodCallHandler(platformChannel, null));
 }
 
 /// Opens the app on its sign-in screen.

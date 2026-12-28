@@ -9,7 +9,10 @@ import '../data/http_tasks_api.dart';
 import '../data/tasks_cache.dart';
 import '../data/tasks_data.dart';
 import '../platform/channel.dart';
+import '../platform/reminder_watch.dart';
+import '../platform/taps.dart';
 import 'look.dart';
+import 'task_details.dart';
 import 'tasks_screen.dart';
 
 const appTitle = 'Kevin Tasks';
@@ -74,6 +77,10 @@ class _FirstScreenState extends State<_FirstScreen> {
   /// The demo has nothing to ask home, and must not start anything on the phone.
   late final bool _hasHome = _data.api is! FakeTasksApi;
 
+  /// Reminds inside the app. Null where Android rings, also with the app closed.
+  late final PageRinger? _ringer = onAndroid && _hasHome ? null : PageRinger(now: () => _data.now);
+  late final ReminderWatch _reminders;
+
   /// A browser tab goes on in the background, but a phone saves its battery.
   bool _isVisible = false;
 
@@ -86,11 +93,19 @@ class _FirstScreenState extends State<_FirstScreen> {
       platformChannel.setMethodCallHandler(_answerAndroid);
       unawaited(platformChannel.invokeMethod<void>('startSyncJob'));
     }
-    unawaited(_data.start(listens: _isVisible));
+    _reminders = ReminderWatch(_data, _ringer ?? const AndroidRinger());
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
+    if (onAndroid && _hasHome) await takeTaps(_data);
+    await _data.start(listens: _isVisible);
   }
 
   @override
   void dispose() {
+    _reminders.stop();
+    _ringer?.dispose();
     if (onAndroid && _hasHome) platformChannel.setMethodCallHandler(null);
     _lifecycle.dispose();
     _data.dispose();
@@ -113,9 +128,23 @@ class _FirstScreenState extends State<_FirstScreen> {
 
   /// What the Android side asks. See Bridge.kt.
   Future<void> _answerAndroid(MethodCall call) async {
-    if (call.method == 'sync') await _data.refresh();
+    switch (call.method) {
+      case 'sync':
+        await takeTaps(_data);
+        await _data.refresh();
+      case 'openTask':
+        await _openTask((call.arguments as Map)['task_id'] as String);
+    }
+  }
+
+  /// Opens the task of a reminder that was tapped.
+  Future<void> _openTask(String taskId) async {
+    await _data.opened;
+    final task = _data.findTask(taskId);
+    if (task != null && mounted) openTask(context, _data, task);
   }
 
   @override
-  Widget build(BuildContext context) => TasksScreen(data: _data, onSignOut: widget.onSignOut);
+  Widget build(BuildContext context) =>
+      TasksScreen(data: _data, onSignOut: widget.onSignOut, ringer: _ringer);
 }
