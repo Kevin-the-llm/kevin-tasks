@@ -81,16 +81,16 @@ void main() {
   });
 
   test('finishing takes the open subtasks along, and reopening brings those back', () async {
-    await api.completeTask('demo-hotel', null, key: '1');
+    await api.completeTask('demo-hotel', null, finishedAt: _noon, key: '1');
     now = now.add(const Duration(hours: 1));
-    final finished = await api.completeTask('demo-trip', null, key: '2');
+    final finished = await api.completeTask('demo-trip', null, finishedAt: _noon, key: '2');
     expect([for (final task in finished) task.id], ['demo-trip', 'demo-tickets']);
 
     await api.reopenTask('demo-trip', key: '3');
     expect(find('demo-tickets').isCompleted, isFalse);
     expect(find('demo-hotel').isCompleted, isTrue);
 
-    await api.completeTask('demo-trip', null, key: '4');
+    await api.completeTask('demo-trip', null, finishedAt: _noon, key: '4');
     await api.reopenTask('demo-hotel', key: '5');
     expect(find('demo-trip').isCompleted, isFalse);
   });
@@ -105,17 +105,25 @@ void main() {
   });
 
   test('a repeating task leaves a finished copy, and goes back when that opens', () async {
-    final [copy, moved] = await api.completeTask('demo-plants', _today, key: '1');
+    final [copy, moved] = await api.completeTask(
+      'demo-plants',
+      _today,
+      finishedAt: _noon,
+      key: '1',
+    );
     expect((copy.date, copy.isCompleted, copy.isRepeating), (_today, true, false));
     expect(moved.date, addDays(_today, 3));
     // Another device was first.
-    expect((await api.completeTask('demo-plants', _today, key: '2')).single.date, moved.date);
+    expect(
+      (await api.completeTask('demo-plants', _today, finishedAt: _noon, key: '2')).single.date,
+      moved.date,
+    );
 
     await api.reopenTask(copy.id, key: '3');
     expect(find('demo-plants').date, _today);
     expect(api.book.findTask(copy.id), isNull);
 
-    await api.completeTask('demo-plants', _today, key: '4');
+    await api.completeTask('demo-plants', _today, finishedAt: _noon, key: '4');
     await api.skipTask('demo-plants', addDays(_today, 3), key: '5');
     await api.reopenTask(copy.id, key: '6');
     expect(find('demo-plants').date, addDays(_today, 6));
@@ -133,18 +141,23 @@ void main() {
 
   test('a finished copy that opened again is not written over', () async {
     final plants = find('demo-plants');
-    final [copy, _] = await api.completeTask(plants.id, plants.date, key: 'k');
-    await api.completeTask(plants.id, find(plants.id).date, key: 'k');
+    final [copy, _] = await api.completeTask(plants.id, plants.date, finishedAt: _noon, key: 'k');
+    await api.completeTask(plants.id, find(plants.id).date, finishedAt: _noon, key: 'k');
     await api.reopenTask(copy.id, key: 'k');
     await change(plants.id, {'date': writeDay(plants.date!)});
-    final [secondCopy, _] = await api.completeTask(plants.id, plants.date, key: 'k');
+    final [secondCopy, _] = await api.completeTask(
+      plants.id,
+      plants.date,
+      finishedAt: _noon,
+      key: 'k',
+    );
 
     expect(secondCopy.id, isNot(copy.id));
     expect(find(copy.id).isCompleted, isFalse);
   });
 
   test('a refused change leaves the finished parent finished', () async {
-    await api.completeTask('demo-trip', null, key: 'k');
+    await api.completeTask('demo-trip', null, finishedAt: _noon, key: 'k');
 
     await expectLater(
       move('demo-plants', under: 'demo-trip'),
@@ -161,6 +174,22 @@ void main() {
       _refusesWith('needs_date'),
     );
     expect(find('demo-trip').isCompleted, isTrue);
+  });
+
+  test('a date that was skipped meanwhile gets its finished copy', () async {
+    final plants = find('demo-plants');
+    Future<List<Task>> finish(DateTime date) =>
+        api.completeTask(plants.id, date, finishedAt: _noon, key: 'k');
+
+    final [skipped] = await api.skipTask(plants.id, plants.date!, key: 'k');
+    final [copy, series] = await finish(plants.date!);
+    expect((copy.date, copy.isCompleted, series.date), (plants.date, true, skipped.date));
+    expect(await finish(plants.date!), hasLength(1));
+    expect(await finish(plants.date!.subtract(const Duration(days: 1))), hasLength(1));
+
+    await api.reopenTask(copy.id, key: 'k');
+    expect(find(copy.id).isCompleted, isFalse);
+    expect(find(plants.id).date, skipped.date);
   });
 
   test('a task moves with its subtasks, and only where it fits', () async {
@@ -194,7 +223,7 @@ void main() {
   });
 
   test('clearing deletes the finished tasks of a list', () async {
-    await api.completeTask('demo-apples', null, key: '1');
+    await api.completeTask('demo-apples', null, finishedAt: _noon, key: '1');
     expect((await api.completed('demo-groceries')).tasks.single.id, 'demo-apples');
 
     expect(await api.clearCompleted('demo-groceries', key: '2'), 1);

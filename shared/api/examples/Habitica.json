@@ -1,0 +1,17 @@
+{
+  "state": "on",
+  "username": "alex",
+  "level": 12,
+  "health": 46.5,
+  "experience": 103.25,
+  "gold": 87.4,
+  "new_tasks_list_id": "b1c7a3de-0f0b-4c6e-8a55-5c1f4c1f2a22",
+  "last_sync_at": "2027-01-04T18:00:00Z",
+  "missing_count": 0,
+  "not_copied": [
+    {
+      "title": "Stretch on the 1st and the 15th",
+      "reason": "Kevin can't repeat on several days of the month."
+    }
+  ]
+}

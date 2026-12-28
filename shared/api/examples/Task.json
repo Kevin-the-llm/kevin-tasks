@@ -10,6 +10,7 @@
   "time": "18:00",
   "deadline": null,
   "rrule": "FREQ=WEEKLY;BYDAY=MO,TH",
+  "difficulty": "easy",
   "starred_at": null,
   "completed_at": null,
   "revision": 3

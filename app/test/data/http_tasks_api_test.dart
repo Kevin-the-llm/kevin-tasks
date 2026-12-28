@@ -131,8 +131,8 @@ void main() {
     await check(
       'Tasks',
       'POST /v1/tasks/b/complete',
-      () => api.completeTask('b', null, key: 'k'),
-      body: {'date': null},
+      () => api.completeTask('b', null, finishedAt: DateTime.utc(2027, 1, 4, 18), key: 'k'),
+      body: {'date': null, 'finished_at': '2027-01-04T18:00:00Z'},
     );
     await check(
       'Tasks',

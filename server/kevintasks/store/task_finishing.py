@@ -13,6 +13,10 @@ from ..times import DAY_FORMAT, day_in_zone
 from .problems import NotFound, NotRepeating
 
 
+# A phone that was away longer than this gets the server's time.
+SECONDS_AWAY = 7 * 24 * 60 * 60
+
+
 class TaskFinisher:
     """Changes whether tasks are finished. Each call returns every task that
     changed, or the task as it is when nothing did."""
@@ -21,23 +25,50 @@ class TaskFinisher:
         self.tasks = tasks
         self.people = people
 
-    def complete(self, user_id, task_id, date):
+    def complete(self, user_id, task_id, date, finished_at=None):
         """Finishes a task and its open subtasks at the same moment.
 
-        date is the one the app showed. Only a repeating task needs it."""
+        date is the one the app showed. Only a repeating task needs it. finished_at is
+        the moment on the phone."""
+        completed_at = self._check_moment(finished_at)
         with self.tasks.database.transaction():
             task = self.tasks.get(user_id, task_id)
             if task.completed_at is not None:
                 return [task]
             if task.rrule is None:
-                return self._finish(user_id, task)
+                return self._finish(user_id, task, completed_at)
             if task.date != date:
-                return [task]
+                return self._finish_past_date(user_id, task, date, completed_at)
             following_date = self._following_date(user_id, task)
             if following_date is None:
-                return self._finish(user_id, task)
-            finished_copy = self._leave_copy(user_id, task, following_date)
+                return self._finish(user_id, task, completed_at)
+            finished_copy = self._leave_copy(user_id, task, following_date, completed_at)
             return [finished_copy, self._go_to_date(user_id, task, following_date)]
+
+    def _check_moment(self, finished_at):
+        """Returns when a task was finished. A phone's clock can be wrong."""
+        now = self.tasks.now()
+        if finished_at is None or not now - SECONDS_AWAY <= finished_at <= now:
+            return now
+        return finished_at
+
+    def _finish_past_date(self, user_id, task, date, completed_at):
+        """Leaves a finished copy for a date that a repeating task moved past without
+        one. The task itself stays as it is."""
+        # Before repeat_start, the person gave the task another date by hand.
+        is_past = date is not None and task.repeat_start <= date < task.date
+        if not is_past or self._has_copy(user_id, task, date):
+            return [task]
+        past_task = dataclasses.replace(task, date=date)
+        return [self._leave_copy(user_id, past_task, None, completed_at), task]
+
+    def _has_copy(self, user_id, task, date):
+        """Returns whether a date was finished before, also when that was deleted."""
+        try:
+            self.tasks.get_with_deleted(user_id, _name_copy(task, date))
+        except NotFound:
+            return False
+        return True
 
     def skip(self, user_id, task_id, date):
         """Moves a repeating task to its next date without finishing it."""
@@ -49,12 +80,11 @@ class TaskFinisher:
                 return [task]
             following_date = self._following_date(user_id, task)
             if following_date is None:
-                return self._finish(user_id, task)
+                return self._finish(user_id, task, self.tasks.now())
             return [self._go_to_date(user_id, task, following_date)]
 
-    def _finish(self, user_id, task):
+    def _finish(self, user_id, task, completed_at):
         """Finishes a task itself, and its open subtasks."""
-        completed_at = self.tasks.now()
         finished = [self.tasks.save(user_id, dataclasses.replace(task, completed_at=completed_at))]
         for subtask in self.tasks.list_subtasks(task.id):
             if subtask.completed_at is None:
@@ -74,14 +104,14 @@ class TaskFinisher:
             return None
         return following_date.strftime(DAY_FORMAT)
 
-    def _leave_copy(self, user_id, task, following_date):
+    def _leave_copy(self, user_id, task, following_date, completed_at):
         """Makes the finished copy for a repeating task's current date."""
         finished_copy = dataclasses.replace(
             task,
-            id=str(uuid.uuid5(uuid.UUID(task.id), task.date)),
+            id=_name_copy(task, task.date),
             rrule=None,
             repeat_start=None,
-            completed_at=self.tasks.now(),
+            completed_at=completed_at,
             revision=1,
             series_id=task.id,
             series_next_date=following_date)
@@ -137,3 +167,8 @@ class TaskFinisher:
         if series.date != finished_copy.series_next_date:
             return None
         return series
+
+
+def _name_copy(task, date):
+    """Returns the id of the finished copy for a date. It is the same each time."""
+    return str(uuid.uuid5(uuid.UUID(task.id), date))

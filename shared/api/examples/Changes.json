@@ -13,6 +13,7 @@
       "position": 1024,
       "sort": "mine",
       "is_default": true,
+      "is_in_habitica": true,
       "revision": 1
     },
     {
@@ -21,6 +22,7 @@
       "position": 2048,
       "sort": "date",
       "is_default": false,
+      "is_in_habitica": true,
       "revision": 4
     }
   ],
@@ -40,6 +42,7 @@
       "time": "18:00",
       "deadline": null,
       "rrule": "FREQ=WEEKLY;BYDAY=MO,TH",
+      "difficulty": "easy",
       "starred_at": null,
       "completed_at": null,
       "revision": 3
@@ -61,6 +64,7 @@
       "time": null,
       "deadline": "2027-01-08",
       "rrule": null,
+      "difficulty": "easy",
       "starred_at": "2027-01-02T09:30:00Z",
       "completed_at": null,
       "revision": 2
@@ -77,6 +81,7 @@
       "time": null,
       "deadline": null,
       "rrule": null,
+      "difficulty": "easy",
       "starred_at": null,
       "completed_at": null,
       "revision": 1

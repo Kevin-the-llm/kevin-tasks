@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevintasks/data/debug_report.dart';
+import 'package:kevintasks/data/habitica.dart';
 import 'package:kevintasks/data/models.dart';
 
 const _folder = '../shared/api/examples';
@@ -33,6 +34,8 @@ const _readInPart = {
   'Error',
   'GoogleImportReport',
   'GoogleLists',
+  'Habitica',
+  'HabiticaCheck',
   'ServiceTasks',
   'ZoneList',
 };
@@ -62,6 +65,22 @@ void main() {
 
     expect((connection.tlsGroup, connection.postQuantum), ('X25519MLKEM768', true));
     expect(connection.viaVpn, isTrue);
+  });
+
+  test('Habitica reads its example', () {
+    final habitica = Habitica.fromJson(_readExample('Habitica'));
+
+    expect((habitica.state, habitica.username, habitica.level), (HabiticaState.on, 'alex', 12));
+    expect((habitica.health, habitica.experience, habitica.gold), (46.5, 103.25, 87.4));
+    expect(habitica.lastSyncAt, DateTime.utc(2027, 1, 4, 18));
+    expect(habitica.notCopied.single.reason, startsWith("Kevin can't"));
+  });
+
+  test('HabiticaCheck reads its example', () {
+    final check = HabiticaCheck.fromJson(_readExample('HabiticaCheck'));
+
+    expect((check.username, check.todoCount, check.dailyCount), ('alex', 7, 4));
+    expect((check.kevinTodoCount, check.kevinDailyCount), (23, 5));
   });
 
   test('a debug report has what the app sends', () {

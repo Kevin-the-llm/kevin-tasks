@@ -4,7 +4,7 @@ MIGRATIONS[n] takes schema version n to n + 1. Add new steps at the end, and
 never edit one that has shipped.
 
 Readable in the file: ids, dates, times, repeat rules, flags, order and settings.
-Sealed: every title, detail, link and name.
+Sealed: every title, detail, link and name, and the account at Habitica.
 Blinded: the ids of tasks at Google.
 """
 
@@ -93,6 +93,48 @@ MIGRATIONS = [
         kind TEXT NOT NULL,
         kevin_id TEXT NOT NULL,
         PRIMARY KEY (owner_id, google_key)
+    );
+    """,
+    """
+    ALTER TABLE tasks ADD COLUMN difficulty TEXT NOT NULL DEFAULT 'easy';
+    ALTER TABLE lists ADD COLUMN is_in_habitica INTEGER NOT NULL DEFAULT 1;
+
+    -- data is sealed: the user id, the API token and the last stats.
+    CREATE TABLE habitica_accounts (
+        user_id TEXT PRIMARY KEY,
+        state TEXT NOT NULL,
+        new_tasks_list_id TEXT NOT NULL,
+        linked_on TEXT NOT NULL,
+        last_cron TEXT,
+        last_sync_at INTEGER,
+        data BLOB NOT NULL
+    );
+
+    -- One row for each To Do or Daily that belongs to a task. kind is todo or daily.
+    -- pending_score is up or down, from just before a score call until its answer is
+    -- stored. done_at_cron is Habitica's lastCron when the Daily was ticked.
+    -- agreed is sealed JSON: the values both sides last agreed on.
+    CREATE TABLE habitica_links (
+        item_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        task_id TEXT NOT NULL,
+        habitica_id TEXT,
+        kind TEXT NOT NULL,
+        is_done INTEGER NOT NULL,
+        done_at_cron TEXT,
+        pending_score TEXT,
+        agreed BLOB
+    );
+    CREATE INDEX habitica_links_by_task ON habitica_links (task_id);
+
+    -- One row for each finished copy of a Daily that needs a tick. state is waiting,
+    -- sent or too_late.
+    CREATE TABLE habitica_ticks (
+        copy_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        series_id TEXT NOT NULL,
+        counts_on TEXT NOT NULL,
+        state TEXT NOT NULL
     );
     """,
 ]

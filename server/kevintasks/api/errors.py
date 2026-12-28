@@ -24,6 +24,7 @@ def not_found():
 
 REFUSALS = {
     "default_list": "Your default list can't be deleted.",
+    "habitica_list": "New tasks from Habitica go to this list. Pick another list for them first.",
     "needs_date": "A time or a repeat needs a date.",
     "repeats_with_deadline": "A repeating task can't have a deadline.",
     "repeats_with_subtasks": "A repeating task can't have subtasks.",

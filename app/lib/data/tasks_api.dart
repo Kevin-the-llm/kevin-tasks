@@ -91,9 +91,14 @@ abstract class TasksApi {
 
   Future<Task> moveTask(String taskId, TaskPlace place, {required String key});
 
-  /// Finishes a task. [date] is the one that the app shows. This and the next
-  /// three return every task that changed.
-  Future<List<Task>> completeTask(String taskId, DateTime? date, {required String key});
+  /// Finishes a task. [date] is the one that the app shows, and [finishedAt] the
+  /// moment on this device. This and the next three return every task that changed.
+  Future<List<Task>> completeTask(
+    String taskId,
+    DateTime? date, {
+    required DateTime finishedAt,
+    required String key,
+  });
 
   /// Moves a repeating task to its next date without finishing it.
   Future<List<Task>> skipTask(String taskId, DateTime date, {required String key});

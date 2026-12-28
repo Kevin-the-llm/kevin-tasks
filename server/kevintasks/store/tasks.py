@@ -16,8 +16,8 @@ COMPLETED_PER_PAGE = 100
 
 # The columns that have a field of Task with the same name.
 COLUMNS = (
-    "id", "list_id", "parent_id", "position", "date", "time", "deadline", "rrule", "starred_at",
-    "completed_at", "revision", "deleted_at", "repeat_start", "series_id", "series_next_date")
+    "id", "list_id", "parent_id", "position", "date", "time", "deadline", "rrule", "difficulty",
+    "starred_at", "completed_at", "revision", "deleted_at", "repeat_start", "series_id", "series_next_date")
 SEALED_FIELDS = ("title", "notes", "links")
 
 

@@ -12,6 +12,7 @@
       "time": "18:00",
       "deadline": null,
       "rrule": null,
+      "difficulty": "easy",
       "starred_at": null,
       "completed_at": "2027-01-04T18:05:00Z",
       "revision": 1
@@ -28,6 +29,7 @@
       "time": "18:00",
       "deadline": null,
       "rrule": "FREQ=WEEKLY;BYDAY=MO,TH",
+      "difficulty": "easy",
       "starred_at": null,
       "completed_at": null,
       "revision": 4

@@ -23,8 +23,9 @@ TasksRefused _refuse(String code) => TasksRefused(switch (code) {
 /// A deleted task. Those that were deleted together share [batch].
 typedef _Deleted = ({Task task, int batch});
 
-/// What the finished copy of a repeating task came from.
-typedef _Origin = ({String seriesId, DateTime nextDate});
+/// What the finished copy of a repeating task came from. Without a next date the
+/// task had moved past that date already.
+typedef _Origin = ({String seriesId, DateTime? nextDate});
 
 class TaskBook {
   TaskBook();
@@ -218,32 +219,49 @@ class TaskBook {
     final task = _get(taskId);
     if (task.isCompleted) return [task];
     if (!task.isRepeating) return _finish(task, now);
-    if (task.date != date) return [task];
+    if (task.date != date) return _finishPastDate(task, date, now);
     final following = _followingDate(task, today ?? dayOf(now));
     if (following == null) return _finish(task, now);
+    return [
+      _leaveCopy(task, date!, now, nextDate: following),
+      _save(task, {'date': writeDay(following)}),
+    ];
+  }
+
+  /// Leaves a finished copy for a date that a repeating task moved past without one.
+  List<Task> _finishPastDate(Task task, DateTime? date, DateTime now) {
+    if (date == null || !date.isBefore(task.date!)) return [task];
+    // Before its first date, the person gave the task another date by hand.
+    if (date.isBefore(_repeatStarts[task.id] ?? task.date!)) return [task];
+    final copyId = _nameFirstCopy(task.id, date);
+    if (_tasks.containsKey(copyId) || _deleted.containsKey(copyId)) return [task];
+    return [_leaveCopy(task, date, now), task];
+  }
+
+  Task _leaveCopy(Task task, DateTime date, DateTime now, {DateTime? nextDate}) {
     final copy = task.changed({
-      'id': _nameCopy(task.id, date!),
+      'id': _nameCopy(task.id, date),
+      'date': writeDay(date),
       'rrule': null,
       'completed_at': writeMoment(now),
       'revision': 1,
     });
     put(copy);
-    _origins[copy.id] = (seriesId: task.id, nextDate: following);
-    return [
-      copy,
-      _save(task, {'date': writeDay(following)}),
-    ];
+    _origins[copy.id] = (seriesId: task.id, nextDate: nextDate);
+    return copy;
   }
 
   /// The id of the finished copy for [date]. It is the same each time, unless that
   /// copy was opened again and is a task of its own now.
   String _nameCopy(String seriesId, DateTime date) {
-    var copyId = '$seriesId-${writeDay(date)}';
+    var copyId = _nameFirstCopy(seriesId, date);
     while (_tasks.containsKey(copyId) && _origins[copyId]?.seriesId != seriesId) {
       copyId = '$copyId-again';
     }
     return copyId;
   }
+
+  String _nameFirstCopy(String seriesId, DateTime date) => '$seriesId-${writeDay(date)}';
 
   /// Moves a repeating task to its next date without finishing it.
   List<Task> skipTask(String taskId, DateTime date, {required DateTime now, DateTime? today}) {

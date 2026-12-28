@@ -399,16 +399,19 @@ paths:
 
 
         A repeating task leaves a finished copy behind and moves to its next date.
-        When the rule has no more dates, the task itself is finished. When date is
-        not the date that the task has now, another device was first: nothing
-        changes, and the answer is the task as it is.
+        When the rule has no more dates, the task itself is finished.
+
+
+        When date is not the date that the task has now, another device was first.
+        The task then stays as it is. If it moved past date without a finished copy,
+        because it was skipped or missed, it gets that copy now.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/OnDate"}
+            schema: {$ref: "#/components/schemas/FinishTask"}
       responses:
         "200":
           description: Every task that changed.
@@ -566,6 +569,125 @@ paths:
         "409": {$ref: "#/components/responses/Refused"}
         "401": {$ref: "#/components/responses/SignIn"}
         "502": {$ref: "#/components/responses/GoogleDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/habitica:
+    get:
+      summary: How Habitica is connected, and how the person is doing there.
+      description: >
+        Also asks Habitica for what is new, when that was over a minute ago. The
+        answer doesn't wait for it.
+      responses:
+        "200":
+          description: The account. Its state is off without one.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Habitica"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/HabiticaOff"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    put:
+      summary: Connect an account at Habitica. The tasks of both sides then go to the other.
+      description: >
+        The API token is kept sealed. It is never in an answer or a log.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HabiticaConnect"}
+      responses:
+        "200":
+          description: The account.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Habitica"}
+        "400": {$ref: "#/components/responses/HabiticaRefused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/HabiticaOff"}
+        "502": {$ref: "#/components/responses/HabiticaDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    patch:
+      summary: Let new tasks from Habitica go to another list.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HabiticaChange"}
+      responses:
+        "200":
+          description: The account.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Habitica"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/HabiticaOff"}
+        "409": {$ref: "#/components/responses/Refused"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    delete:
+      summary: Disconnect Habitica. All tasks stay here.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HabiticaDisconnect"}
+      responses:
+        "200":
+          description: Disconnected.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/HabiticaOff"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/habitica/check:
+    post:
+      summary: Look at an account before connecting it. Nothing is kept.
+      description: This call has no Idempotency-Key, because it changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HabiticaLogin"}
+      responses:
+        "200":
+          description: What is there, and what would go there.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/HabiticaCheck"}
+        "400": {$ref: "#/components/responses/HabiticaRefused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/HabiticaOff"}
+        "502": {$ref: "#/components/responses/HabiticaDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/habitica/missing:
+    post:
+      summary: Say what to do after many tasks disappeared from Habitica at once.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HabiticaMissing"}
+      responses:
+        "200":
+          description: The account.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Habitica"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/HabiticaOff"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
   /v1/debug-reports:
@@ -747,7 +869,8 @@ components:
         subtask under a repeating task. repeats_with_deadline: a rule and a
         deadline. needs_date: a time or a rule without a date. too_deep: a subtask
         under a subtask, or a parent that would become one. default_list: deleting
-        the default list. too_many: more than 100,000 tasks, 20,000 open ones in a
+        the default list. habitica_list: deleting the list that new tasks from
+        Habitica go to, or keeping it out of Habitica. too_many: more than 100,000 tasks, 20,000 open ones in a
         list, or 500 lists.
       content:
         application/json:
@@ -768,6 +891,27 @@ components:
           schema: {$ref: "#/components/schemas/Error"}
           example: {error: "Google can't be reached right now. Try again in a minute.",
                     code: google_down}
+    HabiticaRefused:
+      description: >
+        A field is wrong. With the code habitica_refused it is the user id or the API
+        token: Habitica doesn't know them. The person's Kevin login is fine.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: Habitica does not know this user ID and token., code: habitica_refused}
+    HabiticaDown:
+      description: Habitica doesn't answer. Everything else still works.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: "Habitica can't be reached right now. Try again in a minute.",
+                    code: habitica_down}
+    HabiticaOff:
+      description: This home has no Habitica, so the app hides it.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: not found}
     LoginCheckDown:
       description: >
         The service couldn't ask LibreChat whose login this is (LibreChat is
@@ -856,7 +1000,7 @@ components:
 
     List:
       type: object
-      required: [id, title, position, sort, is_default, revision]
+      required: [id, title, position, sort, is_default, is_in_habitica, revision]
       properties:
         id: {type: string, format: uuid}
         title: {$ref: "#/components/schemas/ListTitle"}
@@ -865,6 +1009,9 @@ components:
         is_default:
           type: boolean
           description: One list of each person is. It can't be deleted.
+        is_in_habitica:
+          type: boolean
+          description: Whether its tasks go to Habitica, once that is connected. It starts on.
         revision: {type: integer, description: Goes up with each change.}
 
     NewList:
@@ -879,6 +1026,7 @@ components:
       properties:
         title: {$ref: "#/components/schemas/ListTitle"}
         sort: {$ref: "#/components/schemas/ListSort"}
+        is_in_habitica: {type: boolean}
 
     ListMove:
       type: object
@@ -927,6 +1075,11 @@ components:
       maxLength: 200
       example: "FREQ=WEEKLY;BYDAY=MO,TH"
 
+    Difficulty:
+      description: How much a task is worth in Habitica. easy unless the person picks another.
+      type: string
+      enum: [trivial, easy, medium, hard]
+
     Moment:
       type: string
       format: date-time
@@ -936,7 +1089,7 @@ components:
     Task:
       type: object
       required: [id, list_id, parent_id, position, title, notes, links, date, time, deadline, rrule,
-                 starred_at, completed_at, revision]
+                 difficulty, starred_at, completed_at, revision]
       properties:
         id: {type: string, format: uuid}
         list_id: {type: string, format: uuid}
@@ -953,6 +1106,7 @@ components:
         time: {$ref: "#/components/schemas/ClockTime"}
         deadline: {$ref: "#/components/schemas/Day"}
         rrule: {$ref: "#/components/schemas/RepeatRule"}
+        difficulty: {$ref: "#/components/schemas/Difficulty"}
         starred_at: {$ref: "#/components/schemas/Moment"}
         completed_at: {$ref: "#/components/schemas/Moment"}
         revision: {type: integer, description: Goes up with each change.}
@@ -971,6 +1125,7 @@ components:
         time: {$ref: "#/components/schemas/ClockTime"}
         deadline: {$ref: "#/components/schemas/Day"}
         rrule: {$ref: "#/components/schemas/RepeatRule"}
+        difficulty: {$ref: "#/components/schemas/Difficulty"}
         starred: {type: boolean}
 
     TaskChange:
@@ -983,6 +1138,7 @@ components:
         time: {$ref: "#/components/schemas/ClockTime"}
         deadline: {$ref: "#/components/schemas/Day"}
         rrule: {$ref: "#/components/schemas/RepeatRule"}
+        difficulty: {$ref: "#/components/schemas/Difficulty"}
         starred: {type: boolean}
 
     TaskMove:
@@ -998,6 +1154,22 @@ components:
           description: >
             The task that comes right before, with the same list and parent. Null for
             the first place.
+
+    FinishTask:
+      type: object
+      required: [date]
+      properties:
+        date:
+          description: The date that the app showed, or null for a task without one.
+          type: string
+          format: date
+          nullable: true
+        finished_at:
+          description: >
+            The moment on the phone, for a finish that waited there until home could
+            be reached. It counts when it is in the last 7 days and not in the
+            future. Otherwise, and without it, the server's own time does.
+          allOf: [{$ref: "#/components/schemas/Moment"}]
 
     OnDate:
       type: object
@@ -1128,6 +1300,89 @@ components:
             repeat, which Google doesn't hand over.
           type: array
           items: {type: string}
+
+    Habitica:
+      description: How the person's account at Habitica is connected. It never holds the API token.
+      type: object
+      required: [state, username, level, health, experience, gold, new_tasks_list_id, last_sync_at,
+                 missing_count, not_copied]
+      properties:
+        state:
+          type: string
+          enum: ["off", "on", refused, unreachable, asks]
+          description: >
+            off: not connected, and all other fields are null, 0 or empty. refused:
+            Habitica no longer takes the token. unreachable: Habitica didn't answer the
+            last time. asks: many tasks disappeared there at once, and nothing happens
+            until the person says what to do, with /v1/habitica/missing.
+        username: {type: string, nullable: true}
+        level: {type: integer, nullable: true}
+        health: {type: number, nullable: true}
+        experience: {type: number, nullable: true}
+        gold: {type: number, nullable: true}
+        new_tasks_list_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The list that tasks made in Habitica go to.
+        last_sync_at: {$ref: "#/components/schemas/Moment"}
+        missing_count: {type: integer, description: How many tasks disappeared. 0 unless state is asks.}
+        not_copied:
+          type: array
+          description: What stays in Habitica only, because Kevin can't write it.
+          items:
+            type: object
+            required: [title, reason]
+            properties:
+              title: {type: string}
+              reason: {type: string, description: Written for the person.}
+
+    HabiticaLogin:
+      type: object
+      required: [user_id, api_token]
+      properties:
+        user_id: {type: string, format: uuid}
+        api_token: {type: string, format: uuid, description: It gives full access to the account.}
+
+    HabiticaCheck:
+      description: What connecting would bring together.
+      type: object
+      required: [username, todo_count, daily_count, kevin_todo_count, kevin_daily_count]
+      properties:
+        username: {type: string}
+        todo_count: {type: integer, description: Open To Dos in Habitica.}
+        daily_count: {type: integer, description: Dailies in Habitica.}
+        kevin_todo_count: {type: integer, description: Open tasks here that would become To Dos.}
+        kevin_daily_count: {type: integer, description: Repeating tasks here that would become Dailies.}
+
+    HabiticaConnect:
+      type: object
+      required: [user_id, api_token, new_tasks_list_id]
+      properties:
+        user_id: {type: string, format: uuid}
+        api_token: {type: string, format: uuid}
+        new_tasks_list_id: {type: string, format: uuid}
+
+    HabiticaChange:
+      type: object
+      required: [new_tasks_list_id]
+      properties:
+        new_tasks_list_id: {type: string, format: uuid}
+
+    HabiticaMissing:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [delete, send_again]
+          description: Delete the tasks here too, or make them again in Habitica.
+
+    HabiticaDisconnect:
+      type: object
+      required: [deletes_in_habitica]
+      properties:
+        deletes_in_habitica: {type: boolean, description: Also delete there what came from Kevin.}
 
     NewDebugReport:
       type: object

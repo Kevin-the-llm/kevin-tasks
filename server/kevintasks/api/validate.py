@@ -6,7 +6,7 @@ import urllib.parse
 import uuid
 
 from ..repeats import RULE_DAY_FORMAT, read_rule
-from ..times import DAY_FORMAT, known_time_zones
+from ..times import DAY_FORMAT, UTC_FORMAT, known_time_zones
 from .errors import bad_request
 
 LONGEST_KEY = 100
@@ -22,6 +22,7 @@ LAST_YEAR = 2200
 # How far apart the days are that another service can ask for.
 MOST_SERVICE_DAYS = 62
 
+DIFFICULTIES = ("trivial", "easy", "medium", "hard")
 LIST_SORTS = ("mine", "date", "deadline", "starred", "title")
 
 
@@ -124,6 +125,15 @@ def clock_time(name, value):
     return value
 
 
+def moment(name, value):
+    """The field must be a moment like 2027-01-04T18:00:00Z. Returns its seconds."""
+    try:
+        parsed = datetime.datetime.strptime(value, UTC_FORMAT)
+    except (TypeError, ValueError):
+        raise bad_request(f"{name} must be a moment like 2027-01-04T18:00:00Z") from None
+    return int(parsed.replace(tzinfo=datetime.UTC).timestamp())
+
+
 SETTINGS_CHECKS = {
     "time_zone": time_zone,
     "day_reminder_time": clock_time,
@@ -152,6 +162,7 @@ def checked_fields(body, checks, required=()):
 LIST_CHECKS = {
     "title": filled_text_up_to(200),
     "sort": one_of(LIST_SORTS),
+    "is_in_habitica": switch,
 }
 
 
@@ -265,6 +276,7 @@ TASK_CHECKS = {
     "time": or_null(clock_time),
     "deadline": or_null(day),
     "rrule": repeat_rule,
+    "difficulty": one_of(DIFFICULTIES),
     "starred": switch,
 }
 
@@ -310,9 +322,17 @@ def task_move(body):
 
 
 def on_date(body):
-    """Returns the date that the app showed when the person finished a task."""
+    """Returns the date that the app showed when the person skipped it."""
     checks = {"date": or_null(day)}
     return checked_fields(body, checks, required=checks)["date"]
+
+
+def finish(body):
+    """Returns the date that the app showed, and when the person finished the task in
+    seconds, or None."""
+    checks = {"date": or_null(day), "finished_at": or_null(moment)}
+    fields = checked_fields(body, checks, required=("date",))
+    return fields["date"], fields.get("finished_at")
 
 
 def completed_query(query):

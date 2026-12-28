@@ -98,8 +98,12 @@ class FakeTasksApi implements TasksApi {
       _answer(() => book.moveTask(taskId, place));
 
   @override
-  Future<List<Task>> completeTask(String taskId, DateTime? date, {required String key}) =>
-      _answer(() => book.completeTask(taskId, date, now: _now(), today: _today));
+  Future<List<Task>> completeTask(
+    String taskId,
+    DateTime? date, {
+    required DateTime finishedAt,
+    required String key,
+  }) => _answer(() => book.completeTask(taskId, date, now: _now(), today: _today));
 
   @override
   Future<List<Task>> skipTask(String taskId, DateTime date, {required String key}) =>

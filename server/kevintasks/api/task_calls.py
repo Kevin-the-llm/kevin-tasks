@@ -59,8 +59,9 @@ def move_task(request):
 
 def complete_task(request):
     """POST /v1/tasks/{id}/complete"""
-    date = validate.on_date(request.read_json())
-    tasks = request.services.task_finisher.complete(request.person.id, request.path_values["id"], date)
+    date, finished_at = validate.finish(request.read_json())
+    tasks = request.services.task_finisher.complete(
+        request.person.id, request.path_values["id"], date, finished_at)
     return 200, write_tasks(tasks)
 
 
