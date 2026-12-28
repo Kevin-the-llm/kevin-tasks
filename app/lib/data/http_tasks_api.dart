@@ -7,6 +7,7 @@ import 'app_log.dart';
 import 'days.dart';
 import 'debug_report.dart';
 import 'google_import.dart';
+import 'habitica.dart';
 import 'models.dart';
 import 'tasks_api.dart';
 
@@ -145,6 +146,37 @@ class HttpTasksApi implements TasksApi {
     body: {'access_token': accessToken, 'google_list_id': googleListId},
     timeout: _googleTimeout,
   );
+
+  @override
+  Future<Habitica> habitica() => _call('GET', '/v1/habitica', Habitica.fromJson);
+
+  @override
+  Future<HabiticaCheck> checkHabitica(HabiticaLogin login) =>
+      _call('POST', '/v1/habitica/check', HabiticaCheck.fromJson, body: login.toJson());
+
+  @override
+  Future<Habitica> connectHabitica(HabiticaLogin login, String newTasksListId) => _call(
+    'PUT',
+    '/v1/habitica',
+    Habitica.fromJson,
+    body: {...login.toJson(), 'new_tasks_list_id': newTasksListId},
+  );
+
+  @override
+  Future<Habitica> changeHabiticaList(String newTasksListId) => _call(
+    'PATCH',
+    '/v1/habitica',
+    Habitica.fromJson,
+    body: {'new_tasks_list_id': newTasksListId},
+  );
+
+  @override
+  Future<Habitica> answerMissing(MissingAnswer answer) =>
+      _call('POST', '/v1/habitica/missing', Habitica.fromJson, body: {'action': answer.apiName});
+
+  @override
+  Future<void> disconnectHabitica({required bool deletesThere}) =>
+      _call('DELETE', '/v1/habitica', (_) {}, body: {'deletes_in_habitica': deletesThere});
 
   @override
   Future<void> sendDebugReport(NewDebugReport report) =>

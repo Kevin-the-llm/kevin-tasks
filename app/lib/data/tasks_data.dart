@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'days.dart';
+import 'habitica_account.dart';
 import 'live_connection.dart';
 import 'models.dart';
 import 'outbox.dart';
@@ -69,6 +70,9 @@ class TasksData extends ChangeNotifier {
 
   /// The refresh that waits for its turn. One is enough for all changes before it.
   Future<void>? _nextRefresh;
+
+  /// The account at Habitica. Whoever listens to this hears of its changes too.
+  late final habitica = HabiticaAccount(api, onChange: _drawAgain);
 
   /// Tells at once when something changes at home. The demo has none.
   late final _live = _makeLiveConnection();
@@ -209,6 +213,7 @@ class TasksData extends ChangeNotifier {
       await resume();
     } else {
       await refresh();
+      unawaited(habitica.load());
     }
   }
 
@@ -222,6 +227,7 @@ class TasksData extends ChangeNotifier {
   Future<void> resume() async {
     _isListening = true;
     await refresh();
+    unawaited(habitica.load());
     if (_isListening && !_isClosed) _live?.start(_cursor);
   }
 
@@ -296,6 +302,8 @@ class TasksData extends ChangeNotifier {
     final hasNews = changes.reset || changes.cursor != _cursor;
     _cursor = changes.cursor;
     if (hasNews) await _saveState();
+    // Home counts a change of the account as one of the settings.
+    if (hasNews && habitica.habitica != null) unawaited(habitica.load());
     // Only after the state, which now has what they did.
     _outbox.forgetDone();
     await _saveOutbox();
@@ -340,9 +348,19 @@ class TasksData extends ChangeNotifier {
   void sortList(TaskList list, ListSort sort) =>
       _change(PendingKind.changeList, list.id, {'sort': sort.name});
 
+  /// Lets the tasks of a list go to Habitica, or takes them out of it.
+  void putInHabitica(TaskList list, {required bool isOn}) =>
+      _change(PendingKind.changeList, list.id, {'is_in_habitica': isOn});
+
   void deleteList(TaskList list) => _change(PendingKind.deleteList, list.id);
 
   void clearCompleted(TaskList list) => _change(PendingKind.clearCompleted, list.id);
+
+  /// Whether a task has a To Do or Daily of its own. A subtask is a part of one.
+  bool isInHabitica(Task task) {
+    final list = findList(task.listId);
+    return habitica.isConnected && task.parentId == null && (list?.isInHabitica ?? false);
+  }
 
   /// Makes a task on top of its list or parent. The names in [fields] are the
   /// API's. Returns its id.

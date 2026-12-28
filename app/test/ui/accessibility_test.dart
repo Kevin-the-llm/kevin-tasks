@@ -33,8 +33,11 @@ void main() {
       await scrollTo(tester, tick);
       await tapOn(tester, tick);
       await _checkScreen(tester);
-      // The message with Undo lies over the page for a while.
+      // The message with Undo lies over the page for a while, and then the reward.
       await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      await _checkScreen(tester);
+      await tester.pump(const Duration(seconds: 4));
       await scrollTo(tester, find.text('Completed (1)'));
       await tapOn(tester, find.text('Completed (1)'));
       await _checkScreen(tester);
@@ -48,6 +51,10 @@ void main() {
 
       await tapOn(tester, find.byTooltip('Settings'));
       await _checkScreen(tester);
+      await tester.scrollUntilVisible(find.text('alex, level 14'), 100);
+      await tapOn(tester, find.text('alex, level 14'));
+      await _checkScreen(tester);
+      await tapOn(tester, find.byTooltip('Back'));
       await tapOn(tester, find.byTooltip('Back'));
 
       await tapOn(tester, find.byTooltip('Add a task'));

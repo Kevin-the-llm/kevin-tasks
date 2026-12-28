@@ -3,12 +3,14 @@ import 'days.dart';
 import 'debug_report.dart';
 import 'demo_tasks.dart';
 import 'google_import.dart';
+import 'habitica.dart';
 import 'models.dart';
 import 'task_book.dart';
 import 'tasks_api.dart';
 
 class FakeTasksApi implements TasksApi {
   FakeTasksApi({DateTime Function()? now}) : _now = now ?? DateTime.now {
+    account = demoHabitica(_now());
     for (final list in demoLists) {
       book.putList(list);
     }
@@ -24,6 +26,16 @@ class FakeTasksApi implements TasksApi {
 
   /// The tests turn this on to see what the app does away from home.
   bool isAway = false;
+
+  /// The account at Habitica. Null for a home without Habitica.
+  Habitica? account;
+
+  /// What Habitica says about a login. The tests change it to one that it refuses.
+  TasksRefused? loginRefusal;
+
+  /// What the person answered to the questions about Habitica.
+  MissingAnswer? missingAnswer;
+  bool? deletedThere;
 
   TaskSettings _settings = const TaskSettings(timeZone: demoTimeZone);
 
@@ -103,7 +115,11 @@ class FakeTasksApi implements TasksApi {
     DateTime? date, {
     required DateTime finishedAt,
     required String key,
-  }) => _answer(() => book.completeTask(taskId, date, now: _now(), today: _today));
+  }) => _answer(() {
+    final changed = book.completeTask(taskId, date, now: _now(), today: _today);
+    _giveReward(changed.first);
+    return changed;
+  });
 
   @override
   Future<List<Task>> skipTask(String taskId, DateTime date, {required String key}) =>
@@ -155,6 +171,70 @@ class FakeTasksApi implements TasksApi {
           ],
         );
       });
+
+  /// What finishing a task brings in Habitica.
+  void _giveReward(Task finished) {
+    final habitica = account;
+    final isThere = book.findList(finished.listId)?.isInHabitica ?? false;
+    if (habitica?.state != HabiticaState.on || !isThere || finished.parentId != null) return;
+    account = habitica!.changed(experience: habitica.experience! + 12, gold: habitica.gold! + 3);
+  }
+
+  Habitica _needAccount() => account ?? (throw const TasksRefused('Not found.', isMissing: true));
+
+  @override
+  Future<Habitica> habitica() => _answer(() {
+    final habitica = _needAccount();
+    if (habitica.state == HabiticaState.on) account = habitica.changed(lastSyncAt: _now());
+    return account!;
+  });
+
+  @override
+  Future<HabiticaCheck> checkHabitica(HabiticaLogin login) => _answer(() {
+    final refusal = loginRefusal;
+    if (refusal != null) throw refusal;
+    final tasks = [
+      for (final list in book.lists)
+        if (list.isInHabitica)
+          for (final task in book.tasks)
+            if (task.listId == list.id && task.parentId == null && !task.isCompleted) task,
+    ];
+    final dailyCount = tasks.where(isDaily).length;
+    return HabiticaCheck(
+      username: demoHabitica(_now()).username!,
+      todoCount: 9,
+      dailyCount: 3,
+      kevinTodoCount: tasks.length - dailyCount,
+      kevinDailyCount: dailyCount,
+    );
+  });
+
+  @override
+  Future<Habitica> connectHabitica(HabiticaLogin login, String newTasksListId) => _answer(
+    () => account = demoHabitica(_now()).changed(newTasksListId: _useList(newTasksListId)),
+  );
+
+  @override
+  Future<Habitica> changeHabiticaList(String newTasksListId) =>
+      _answer(() => account = _needAccount().changed(newTasksListId: _useList(newTasksListId)));
+
+  /// The list for new tasks has to be in Habitica.
+  String _useList(String listId) {
+    book.changeList(listId, {'is_in_habitica': true});
+    return listId;
+  }
+
+  @override
+  Future<Habitica> answerMissing(MissingAnswer answer) => _answer(() {
+    missingAnswer = answer;
+    return account = _needAccount().changed(state: HabiticaState.on, missingCount: 0);
+  });
+
+  @override
+  Future<void> disconnectHabitica({required bool deletesThere}) => _answer(() {
+    deletedThere = deletesThere;
+    account = const Habitica(state: HabiticaState.off);
+  });
 
   @override
   Future<void> sendDebugReport(NewDebugReport report) => _answer(() {});

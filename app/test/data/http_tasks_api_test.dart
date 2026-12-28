@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:kevintasks/data/app_log.dart';
+import 'package:kevintasks/data/habitica.dart';
 import 'package:kevintasks/data/http_tasks_api.dart';
 import 'package:kevintasks/data/tasks_api.dart';
 
@@ -60,7 +61,8 @@ void main() {
     expect((sent.method, '${sent.url}'), (method, 'https://tasks.example.com$path'));
     expect(sent.body == null ? null : jsonDecode(sent.body!), body, reason: request);
     // These do no harm when they are sent twice.
-    final needsNoKey = path == '/v1/settings' || path.startsWith('/v1/google/');
+    final needsNoKey =
+        path == '/v1/settings' || path.startsWith('/v1/google/') || path.startsWith('/v1/habitica');
     final hasKey = method != 'GET' && !needsNoKey;
     expect(sent.headers['Idempotency-Key'], hasKey ? 'k' : null, reason: request);
   }
@@ -94,6 +96,37 @@ void main() {
       'Completed',
       'GET /v1/completed?list_id=a&before=5.b',
       () => api.completed('a', before: '5.b'),
+    );
+  });
+
+  test('the calls about Habitica', () async {
+    const login = HabiticaLogin(userId: 'u', apiToken: 't');
+    final fields = {'user_id': 'u', 'api_token': 't'}, list = {'new_tasks_list_id': 'a'};
+    await check('Habitica', 'GET /v1/habitica', api.habitica);
+    await check(
+      'HabiticaCheck',
+      'POST /v1/habitica/check',
+      () => api.checkHabitica(login),
+      body: fields,
+    );
+    await check(
+      'Habitica',
+      'PUT /v1/habitica',
+      () => api.connectHabitica(login, 'a'),
+      body: {...fields, ...list},
+    );
+    await check('Habitica', 'PATCH /v1/habitica', () => api.changeHabiticaList('a'), body: list);
+    await check(
+      'Habitica',
+      'POST /v1/habitica/missing',
+      () => api.answerMissing(MissingAnswer.sendAgain),
+      body: {'action': 'send_again'},
+    );
+    await check(
+      'Done',
+      'DELETE /v1/habitica',
+      () => api.disconnectHabitica(deletesThere: true),
+      body: {'deletes_in_habitica': true},
     );
   });
 

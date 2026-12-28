@@ -6,14 +6,14 @@ import '../platform/notices.dart';
 import 'day_words.dart';
 import 'form_rows.dart';
 import 'google_import_screen.dart';
+import 'habitica_screen.dart';
 import 'home_call.dart';
-import 'look.dart';
 import 'pickers.dart';
 import 'widgets.dart';
 import 'zone_picker.dart';
 
-/// What can be set: the reminders, the time zone and the login. It also has the
-/// import from Google.
+/// What can be set: the reminders, the time zone and the login. It also leads to the
+/// import from Google and to Habitica.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.data, required this.onSignOut});
 
@@ -30,23 +30,24 @@ class SettingsScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const _SettingsHeading('Reminders'),
+              const CardHeading('Reminders'),
               ListenableBuilder(
                 listenable: data,
                 builder: (context, _) => FormCard(rows: _buildReminderRows(context)),
               ),
               const SizedBox(height: 24),
-              const _SettingsHeading('Dates'),
+              const CardHeading('Dates'),
               ListenableBuilder(
                 listenable: data,
                 builder: (context, _) => FormCard(rows: [_buildZoneRow(context)]),
               ),
               const SizedBox(height: 24),
-              const _SettingsHeading('Google Tasks'),
+              const CardHeading('Google Tasks'),
               ListenableBuilder(
                 listenable: data,
                 builder: (context, _) => FormCard(rows: _buildGoogleRows(context)),
               ),
+              ListenableBuilder(listenable: data, builder: (context, _) => _buildHabitica(context)),
               const SizedBox(height: 24),
               Align(
                 alignment: Alignment.centerLeft,
@@ -71,7 +72,7 @@ class SettingsScreen extends StatelessWidget {
       trailing: const FormIcon(Icons.chevron_right),
       child: Text(clockWords(context, data.settings.dayReminderTime)),
     ),
-    _SwitchRow(
+    SwitchRow(
       words: 'Remind of tasks without a time',
       isOn: data.settings.remindsWithoutTime,
       onChanged: (isOn) => _change(context, {'reminds_without_time': isOn}),
@@ -108,6 +109,30 @@ class SettingsScreen extends StatelessWidget {
     ];
   }
 
+  /// Nothing for a home without Habitica.
+  Widget _buildHabitica(BuildContext context) {
+    final habitica = data.habitica.habitica;
+    if (habitica == null) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 24),
+        const CardHeading('Habitica'),
+        FormCard(
+          rows: [
+            FormRow(
+              hasMarkSpace: false,
+              label: 'Account',
+              onTap: () => openHabitica(context, data),
+              trailing: const FormIcon(Icons.chevron_right),
+              child: Text(accountWords(habitica)),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _buildZoneRow(BuildContext context) => FormRow(
     hasMarkSpace: false,
     label: 'Time zone',
@@ -134,38 +159,6 @@ class SettingsScreen extends StatelessWidget {
     if (isSent || !context.mounted) return;
     showMessage(context, 'Notifications are off. Turn them on at the top of this page.');
   }
-}
-
-/// A small title over a card.
-class _SettingsHeading extends StatelessWidget {
-  const _SettingsHeading(this.words);
-
-  final String words;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 4, bottom: 8),
-    child: Heading(words, size: 15, colour: context.palette.soft),
-  );
-}
-
-/// A setting that is on or off. The whole row turns it.
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({required this.words, required this.isOn, required this.onChanged});
-
-  final String words;
-  final bool isOn;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: FormRow(
-      hasMarkSpace: false,
-      onTap: () => onChanged(!isOn),
-      trailing: Switch(value: isOn, onChanged: onChanged),
-      child: Text(words),
-    ),
-  );
 }
 
 /// Whether reminders may show as notifications on this device.

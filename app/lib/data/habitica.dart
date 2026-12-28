@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'repeat_rule.dart';
 
 /// How Habitica is connected.
 enum HabiticaState {
@@ -13,6 +14,25 @@ enum HabiticaState {
 
   /// Many tasks disappeared there at once, and the person says what to do.
   asks,
+}
+
+/// What to do with the tasks that disappeared from Habitica.
+enum MissingAnswer {
+  deleteHere('delete'),
+  sendAgain('send_again');
+
+  const MissingAnswer(this.apiName);
+
+  final String apiName;
+}
+
+/// What Habitica asks for. The app sends it home once, and never keeps it.
+class HabiticaLogin {
+  const HabiticaLogin({required this.userId, required this.apiToken});
+
+  final String userId, apiToken;
+
+  Map<String, Object?> toJson() => {'user_id': userId, 'api_token': apiToken};
 }
 
 /// Something that stays in Habitica only, because Kevin can't write it.
@@ -58,6 +78,8 @@ class Habitica {
 
   final HabiticaState state;
 
+  bool get isConnected => state != HabiticaState.off;
+
   /// Null while it is off, like the stats below.
   final String? username;
   final int? level;
@@ -68,6 +90,29 @@ class Habitica {
   /// The list that tasks made in Habitica go to.
   final String? newTasksListId;
   final DateTime? lastSyncAt;
+
+  /// The same account with some other values.
+  Habitica changed({
+    HabiticaState? state,
+    double? health,
+    double? experience,
+    double? gold,
+    int? level,
+    String? newTasksListId,
+    DateTime? lastSyncAt,
+    int? missingCount,
+  }) => Habitica(
+    state: state ?? this.state,
+    username: username,
+    level: level ?? this.level,
+    health: health ?? this.health,
+    experience: experience ?? this.experience,
+    gold: gold ?? this.gold,
+    newTasksListId: newTasksListId ?? this.newTasksListId,
+    lastSyncAt: lastSyncAt ?? this.lastSyncAt,
+    missingCount: missingCount ?? this.missingCount,
+    notCopied: notCopied,
+  );
 
   /// How many tasks disappeared, when [state] is asks.
   final int missingCount;
@@ -99,4 +144,26 @@ class HabiticaCheck {
 
   /// What would become of the tasks here.
   final int kevinTodoCount, kevinDailyCount;
+}
+
+/// Whether a repeating task is a Daily in Habitica. Home decides this in the same
+/// way, in habitica/schedule.py. Any other is a To Do for each date.
+bool isDaily(Task task) {
+  final rrule = task.rrule, date = task.date;
+  if (rrule == null || date == null) return false;
+  final rule = RepeatRule.read(rrule);
+  // A Daily never ends.
+  if (rule == null || rule.until != null || rule.count != null) return false;
+  return switch (rule.unit) {
+    RepeatUnit.day => true,
+    RepeatUnit.week => rule.interval == 1 || rule.weekdays.length <= 1,
+    RepeatUnit.month => _isMonthlyDaily(rule),
+    RepeatUnit.year => date.month != DateTime.february || date.day != 29,
+  };
+}
+
+bool _isMonthlyDaily(RepeatRule rule) {
+  final weekOfMonth = rule.weekOfMonth, monthDay = rule.monthDay;
+  if (weekOfMonth != null) return weekOfMonth >= 1 && weekOfMonth <= 4;
+  return monthDay == null || monthDay > 0;
 }

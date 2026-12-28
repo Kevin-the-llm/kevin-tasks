@@ -2,6 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/days.dart';
+import '../data/habitica.dart';
 import '../data/models.dart';
 import '../data/repeat_rule.dart';
 import '../data/tasks_data.dart';
@@ -9,6 +10,7 @@ import 'day_words.dart';
 import 'form_rows.dart';
 import 'look.dart';
 import 'pickers.dart';
+import 'questions.dart';
 import 'repeat_picker.dart';
 import 'repeat_words.dart';
 
@@ -165,7 +167,15 @@ class RepeatRow extends StatelessWidget {
       icon: Icons.repeat,
       label: 'Repeat',
       onTap: onPressed,
-      trailing: const FormIcon(Icons.keyboard_arrow_down),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          if (task.isRepeating && data.isInHabitica(task))
+            FormLabel(isDaily(task) ? 'Daily' : 'To Do'),
+          const FormIcon(Icons.keyboard_arrow_down),
+        ],
+      ),
       child: Text(words ?? "Doesn't repeat"),
     ),
   );
@@ -184,17 +194,30 @@ class RepeatMenu extends StatelessWidget {
   /// The first day. A task without a date gets one when it starts to repeat.
   DateTime get _start => task.date ?? data.today;
 
-  void _save(RepeatRule? rule) {
+  Future<void> _save(BuildContext context, RepeatRule? rule) async {
     final rrule = rule?.write();
     if (rrule == task.rrule) return;
-    data.changeTask(task, {'rrule': rrule, if (task.date == null) 'date': writeDay(_start)});
+    final changes = {'rrule': rrule, if (task.date == null) 'date': writeDay(_start)};
+    if (!await _mayLoseStreak(context, task.changed(changes))) return;
+    data.changeTask(task, changes);
+  }
+
+  /// Asks before a Daily becomes a To Do, which makes it again in Habitica.
+  Future<bool> _mayLoseStreak(BuildContext context, Task changed) async {
+    if (!data.isInHabitica(task) || !isDaily(task) || isDaily(changed)) return true;
+    return askYesOrNo(
+      context,
+      question: 'This becomes a To Do in Habitica. The streak of its Daily is lost.',
+      yes: 'Change it',
+      no: 'Keep the Daily',
+    );
   }
 
   Future<void> _pickOwnRule(BuildContext context) async {
     final rrule = task.rrule;
     final oldRule = rrule == null ? null : RepeatRule.read(rrule);
     final rule = await pickRepeatRule(context, data.today, _start, oldRule);
-    if (rule != null) _save(rule);
+    if (rule != null && context.mounted) await _save(context, rule);
   }
 
   @override
@@ -202,10 +225,10 @@ class RepeatMenu extends StatelessWidget {
     final rrule = task.rrule;
     return MenuAnchor(
       menuChildren: [
-        MenuItemButton(onPressed: () => _save(null), child: const Text("Doesn't repeat")),
+        MenuItemButton(onPressed: () => _save(context, null), child: const Text("Doesn't repeat")),
         for (final rule in listCommonRules(_start))
           MenuItemButton(
-            onPressed: () => _save(rule),
+            onPressed: () => _save(context, rule),
             // The words wrap when they are wider than a phone.
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 80),

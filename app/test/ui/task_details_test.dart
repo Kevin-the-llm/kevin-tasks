@@ -179,6 +179,7 @@ void main() {
     expect(find.text('Thu 7 Jan'), findsOneWidget);
 
     await _pickRepeat(tester, "Doesn't repeat");
+    await tapOn(tester, find.text('Change it'));
     expect(find.text('Deadline'), findsOneWidget);
     expect(find.text('Skip this time'), findsNothing);
   });
@@ -246,8 +247,10 @@ void main() {
     await tapOn(tester, find.text('Mark completed'));
     expect(find.byType(TaskDetails), findsNothing);
     expect(find.text('Undo'), findsOneWidget);
-    // The message lies over the button until it goes away.
+    // The message and the reward lie over the button until they go away.
     await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
     await tapOn(tester, find.text('Completed (1)'));
     await tapOn(tester, find.text('Send the school form'));
     await tapOn(tester, find.text('Reopen'));

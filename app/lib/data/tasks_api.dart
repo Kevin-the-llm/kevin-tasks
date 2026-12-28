@@ -4,6 +4,7 @@ import 'package:kevin_sign_in/kevin_sign_in.dart';
 
 import 'debug_report.dart';
 import 'google_import.dart';
+import 'habitica.dart';
 import 'models.dart';
 
 export 'package:kevin_sign_in/kevin_sign_in.dart' show HomeStream, NoAnswer, NotHome, SignInAgain;
@@ -119,6 +120,24 @@ abstract class TasksApi {
 
   /// Brings in a list from Google. What came in before stays as it is.
   Future<GoogleImportReport> importGoogleList(String accessToken, String googleListId);
+
+  /// The account at Habitica. Home also asks Habitica for what is new. This and the
+  /// next calls throw a [TasksRefused] that is missing when home has no Habitica.
+  Future<Habitica> habitica();
+
+  /// Looks at an account without connecting it.
+  Future<HabiticaCheck> checkHabitica(HabiticaLogin login);
+
+  Future<Habitica> connectHabitica(HabiticaLogin login, String newTasksListId);
+
+  /// Lets new tasks from Habitica go to another list.
+  Future<Habitica> changeHabiticaList(String newTasksListId);
+
+  /// Says what to do with the tasks that disappeared from Habitica.
+  Future<Habitica> answerMissing(MissingAnswer answer);
+
+  /// Forgets the account. With [deletesThere], what came from Kevin goes from Habitica.
+  Future<void> disconnectHabitica({required bool deletesThere});
 
   /// Sends the app's own log home.
   Future<void> sendDebugReport(NewDebugReport report);

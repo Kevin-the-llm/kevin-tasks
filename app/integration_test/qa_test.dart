@@ -188,6 +188,27 @@ Future<void> _importFromGoogle(WidgetTester tester) async {
   await _waitFor(tester, find.text('Check imported tasks (1)'));
 }
 
+/// Disconnects the demo's account at Habitica, and connects it again.
+Future<void> _connectHabitica(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('alex, level 14'));
+  await _waitFor(tester, find.text('Lists in Habitica'));
+  await tester.scrollUntilVisible(
+    find.text('Disconnect'),
+    100,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await _tapWhenShown(tester, find.text('Disconnect'));
+  await _tapWhenShown(tester, find.text('Leave them there'));
+  const madeUpId = '11111111-1111-4111-8111-111111111111';
+  await _type(tester, find.widgetWithText(TextField, 'User ID'), madeUpId);
+  await _type(tester, find.widgetWithText(TextField, 'API token'), madeUpId);
+  await _tapWhenShown(tester, find.text('Check'));
+  await _tapWhenShown(tester, find.text('Connect'));
+  await _waitFor(tester, find.text('Lists in Habitica'));
+  await _tapWhenShown(tester, find.byTooltip('Back'));
+  await _waitFor(tester, find.text('alex, level 14'));
+}
+
 /// Signs out in the settings, which goes back to the sign-in screen.
 Future<void> _signOut(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Sign out'));
@@ -207,6 +228,7 @@ void main() {
     await _finishTask(tester, 'Call Ana');
     await _changeSettings(tester);
     await _importFromGoogle(tester);
+    await _connectHabitica(tester);
     await _signOut(tester);
     _report(null);
     // The test fails if the page still holds this at the end.
