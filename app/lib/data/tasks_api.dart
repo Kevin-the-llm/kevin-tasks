@@ -3,6 +3,7 @@
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 
 import 'debug_report.dart';
+import 'google_import.dart';
 import 'models.dart';
 
 export 'package:kevin_sign_in/kevin_sign_in.dart' show HomeStream, NoAnswer, NotHome, SignInAgain;
@@ -106,6 +107,13 @@ abstract class TasksApi {
 
   /// The finished tasks of a list, a page at a time.
   Future<CompletedPage> completed(String listId, {String? before});
+
+  /// The person's lists at Google. Home uses the token for this call only. Throws a
+  /// [TasksRefused] with the code google_sign_in when Google wants another.
+  Future<List<GoogleList>> googleLists(String accessToken);
+
+  /// Brings in a list from Google. What came in before stays as it is.
+  Future<GoogleImportReport> importGoogleList(String accessToken, String googleListId);
 
   /// Sends the app's own log home.
   Future<void> sendDebugReport(NewDebugReport report);

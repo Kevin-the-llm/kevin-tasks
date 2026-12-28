@@ -45,6 +45,7 @@ class TasksCache {
   static const _ownerName = 'owner';
   static const _stateName = 'state';
   static const _outboxName = 'outbox';
+  static const _toCheckName = 'to_check';
 
   /// False from a sign-out until the next sign-in, so that a call that was still
   /// on its way can't write anything of the person who left.
@@ -75,6 +76,13 @@ class TasksCache {
             'changes': [for (final change in changes) change.toJson()],
           },
   );
+
+  /// The ids of the tasks from Google that the person still wants to check.
+  Future<List<String>> readToCheck() async =>
+      await _read(_toCheckName, (json) => (json['task_ids'] as List).cast<String>().toList()) ?? [];
+
+  Future<void> writeToCheck(List<String> taskIds) =>
+      _write(_toCheckName, taskIds.isEmpty ? null : {'task_ids': taskIds});
 
   Future<void> clear() async {
     _isOpen = false;

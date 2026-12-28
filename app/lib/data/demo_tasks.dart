@@ -1,6 +1,7 @@
 // The demo's lists and tasks: two lists, a subtask, a repeating task, a deadline
 // and a star.
 import 'days.dart';
+import 'google_import.dart';
 import 'models.dart';
 
 const demoTimeZone = 'Europe/Paris';
@@ -45,3 +46,27 @@ List<Map<String, Object?>> demoTasksAround(DateTime today) => [
     'rrule': 'FREQ=DAILY;INTERVAL=3',
   },
 ];
+
+/// The lists that the demo finds at Google.
+const demoGoogleLists = [
+  GoogleList(googleId: 'demo-house', title: 'House'),
+  GoogleList(googleId: 'demo-football', title: 'Football'),
+];
+
+/// The tasks of a demo list at Google.
+List<Map<String, Object?>> demoGoogleTasksAround(DateTime today, String googleListId) {
+  if (googleListId == 'demo-football') {
+    return [
+      {'id': 'demo-shoes', 'list_id': googleListId, 'title': 'Buy new shoes'},
+    ];
+  }
+  return [
+    {'id': 'demo-lamp', 'list_id': googleListId, 'title': 'Fix the lamp'},
+    {
+      'id': 'demo-bins',
+      'list_id': googleListId,
+      'title': 'Put the bins out',
+      'date': writeDay(today),
+    },
+  ];
+}

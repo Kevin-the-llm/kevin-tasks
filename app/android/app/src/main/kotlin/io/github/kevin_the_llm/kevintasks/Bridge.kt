@@ -26,6 +26,8 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     private val notices = Notices(context)
     private val channel = MethodChannel(messenger, CHANNEL)
 
+    val googleAccess = GoogleAccess(context)
+
     /** The screen, or null while there is none. */
     var activity: Activity? = null
 
@@ -106,6 +108,8 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
                 ReminderNotifier(context).pressDone()
                 result.success(null)
             }
+            "askGoogleForToken" -> askGoogleForToken(result)
+            "forgetGoogleToken" -> forgetGoogleToken(call, result)
             "openLink" -> result.success(openLink(call.argument<String>("address")!!))
             else -> result.notImplemented()
         }
@@ -135,6 +139,29 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
         }
     }
 
+    /** Answers a token, or null when the person said no. */
+    private fun askGoogleForToken(result: MethodChannel.Result) {
+        val screen = activity ?: return result.success(null)
+        googleAccess.askForToken(screen, object : GoogleAccess.Listener {
+            override fun onToken(token: String?) = result.success(token)
+
+            override fun onFailure(error: Exception) = answerFailure(result, error)
+        })
+    }
+
+    private fun forgetGoogleToken(call: MethodCall, result: MethodChannel.Result) {
+        googleAccess.forgetToken(call.argument<String>("token")!!) { error ->
+            if (error == null) result.success(null) else answerFailure(result, error)
+        }
+    }
+
+    /** The class name only: the message could hold a title. */
+    private fun answerFailure(result: MethodChannel.Result, error: Exception) {
+        val kind = error.javaClass.simpleName
+        Log.w(TAG, "A call from Dart failed: $kind")
+        result.error("failed", kind, null)
+    }
+
     /** Files and the Keystore are too slow for the main thread. */
     private fun answerFromDisk(result: MethodChannel.Result, work: () -> Any?) {
         diskThread.execute {
@@ -142,9 +169,7 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
                 val answer = work()
                 mainThread.post { result.success(answer) }
             } catch (error: Exception) {
-                val kind = error.javaClass.simpleName
-                Log.w(TAG, "A call from Dart failed: $kind")
-                mainThread.post { result.error("failed", kind, null) }
+                mainThread.post { answerFailure(result, error) }
             }
         }
     }

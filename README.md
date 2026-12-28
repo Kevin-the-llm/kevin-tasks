@@ -13,8 +13,8 @@ dates, deadlines, repeats and stars, sorting and dragging, with an undo for fini
 deleting. A change shows on the other devices within a second. On a phone it also works
 away from home: what you change there is sent when home answers again. Reminders come at
 the date and the deadline of a task, on a phone also with the app closed. A widget shows a
-list on the home screen, and text from another app can become a task. The import from
-Google comes next.
+list on the home screen, and text from another app can become a task. The Android app
+brings in lists from Google Tasks.
 
 What it protects, and what it can't, is in [docs/threat-model.md](docs/threat-model.md).
 
@@ -60,6 +60,29 @@ everything else to the web image. The web image passes sign-in calls at
 
 The image writes its nginx config at start, so `/etc/nginx/conf.d` must be
 writable.
+
+## Import from Google
+
+The Android app's settings have "Import from Google Tasks". Google asks the person
+once, and the app brings in the lists that they pick. The website doesn't have it.
+
+Google only answers an app that it knows. Whoever signs the APK registers it once, at
+[console.cloud.google.com](https://console.cloud.google.com). The project of Kevin
+Calendar will do:
+
+1. Turn on the **Google Tasks API**.
+2. In **Google Auth Platform**, the app needs the audience **External** and has to be
+   **In production**. In testing, Google ends each permission after 7 days.
+3. Under **Data access**, add the scope
+   `https://www.googleapis.com/auth/tasks.readonly`.
+4. Under **Clients**, make one of the type **Android** with the package name
+   `io.github.kevin_the_llm.kevintasks` and the SHA-1 of the certificate that signs the
+   APK. `apksigner verify --print-certs` shows it. No key goes into the app.
+
+Google hands over neither the time of a task, nor its repeat, nor its star. After the
+import the app shows the tasks that may miss one.
+
+The home server must be able to reach `tasks.googleapis.com`.
 
 ## Run the checks
 

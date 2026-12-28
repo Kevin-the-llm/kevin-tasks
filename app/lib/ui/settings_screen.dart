@@ -5,13 +5,15 @@ import '../data/tasks_data.dart';
 import '../platform/notices.dart';
 import 'day_words.dart';
 import 'form_rows.dart';
+import 'google_import_screen.dart';
 import 'home_call.dart';
 import 'look.dart';
 import 'pickers.dart';
 import 'widgets.dart';
 import 'zone_picker.dart';
 
-/// What can be set: the reminders, the time zone and the login.
+/// What can be set: the reminders, the time zone and the login. It also has the
+/// import from Google.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.data, required this.onSignOut});
 
@@ -38,6 +40,12 @@ class SettingsScreen extends StatelessWidget {
               ListenableBuilder(
                 listenable: data,
                 builder: (context, _) => FormCard(rows: [_buildZoneRow(context)]),
+              ),
+              const SizedBox(height: 24),
+              const _SettingsHeading('Google Tasks'),
+              ListenableBuilder(
+                listenable: data,
+                builder: (context, _) => FormCard(rows: _buildGoogleRows(context)),
               ),
               const SizedBox(height: 24),
               Align(
@@ -74,6 +82,31 @@ class SettingsScreen extends StatelessWidget {
       child: const Text('Send a test notification'),
     ),
   ];
+
+  List<Widget> _buildGoogleRows(BuildContext context) {
+    final countToCheck = data.tasksToCheck.length;
+    return [
+      if (googleAccessFor(data).isOffered)
+        FormRow(
+          hasMarkSpace: false,
+          onTap: () => openGoogleImport(context, data),
+          trailing: const FormIcon(Icons.chevron_right),
+          child: const Text('Import from Google Tasks'),
+        )
+      else
+        const FormRow(
+          hasMarkSpace: false,
+          child: Text('To bring in your tasks from Google, open Kevin Tasks on an Android phone.'),
+        ),
+      if (countToCheck > 0)
+        FormRow(
+          hasMarkSpace: false,
+          onTap: () => openCheckTasks(context, data),
+          trailing: const FormIcon(Icons.chevron_right),
+          child: Text('Check imported tasks ($countToCheck)'),
+        ),
+    ];
+  }
 
   Widget _buildZoneRow(BuildContext context) => FormRow(
     hasMarkSpace: false,

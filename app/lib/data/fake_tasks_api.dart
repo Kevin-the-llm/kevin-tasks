@@ -2,6 +2,7 @@
 import 'days.dart';
 import 'debug_report.dart';
 import 'demo_tasks.dart';
+import 'google_import.dart';
 import 'models.dart';
 import 'task_book.dart';
 import 'tasks_api.dart';
@@ -125,6 +126,31 @@ class FakeTasksApi implements TasksApi {
     finished.sort((one, other) => other.completedAt!.compareTo(one.completedAt!));
     return CompletedPage(tasks: finished);
   });
+
+  @override
+  Future<List<GoogleList>> googleLists(String accessToken) => _answer(() => demoGoogleLists);
+
+  @override
+  Future<GoogleImportReport> importGoogleList(String accessToken, String googleListId) =>
+      _answer(() {
+        final isKnown = book.lists.any((list) => list.id == googleListId);
+        final added = <Task>[];
+        if (!isKnown) {
+          final list = demoGoogleLists.firstWhere((list) => list.googleId == googleListId);
+          book.addList({'id': googleListId, 'title': list.title});
+          for (final fields in demoGoogleTasksAround(_today, googleListId)) {
+            added.add(book.addTask(fields, _now()));
+          }
+        }
+        return GoogleImportReport(
+          addedCount: added.length,
+          knownCount: isKnown ? demoGoogleTasksAround(_today, googleListId).length : 0,
+          toCheck: [
+            for (final task in added)
+              if (task.date != null) task.id,
+          ],
+        );
+      });
 
   @override
   Future<void> sendDebugReport(NewDebugReport report) => _answer(() {});

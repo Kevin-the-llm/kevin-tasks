@@ -59,7 +59,9 @@ void main() {
     final [method, path] = request.split(' ');
     expect((sent.method, '${sent.url}'), (method, 'https://tasks.example.com$path'));
     expect(sent.body == null ? null : jsonDecode(sent.body!), body, reason: request);
-    final hasKey = method != 'GET' && path != '/v1/settings';
+    // These do no harm when they are sent twice.
+    final needsNoKey = path == '/v1/settings' || path.startsWith('/v1/google/');
+    final hasKey = method != 'GET' && !needsNoKey;
     expect(sent.headers['Idempotency-Key'], hasKey ? 'k' : null, reason: request);
   }
 
@@ -73,6 +75,18 @@ void main() {
     await check('Me', 'GET /v1/me', api.me);
     await check('Connection', 'GET /v1/connection', api.connection);
     await check('ZoneList', 'GET /v1/zones', api.zones);
+    await check(
+      'GoogleLists',
+      'POST /v1/google/lists',
+      () => api.googleLists('token'),
+      body: {'access_token': 'token'},
+    );
+    await check(
+      'GoogleImportReport',
+      'POST /v1/google/import',
+      () => api.importGoogleList('token', 'home'),
+      body: {'access_token': 'token', 'google_list_id': 'home'},
+    );
     await check('Changes', 'GET /v1/sync', () => api.sync(null));
     await check('Changes', 'GET /v1/sync?cursor=7', () => api.sync('7'));
     await check('Completed', 'GET /v1/completed?list_id=a', () => api.completed('a'));

@@ -36,6 +36,13 @@ class MainActivity : KevinActivity() {
         }
     }
 
+    /** Google's window closed. */
+    @Deprecated("Android's newer way needs another kind of activity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        TasksEngine.bridge.googleAccess.onActivityResult(requestCode, data)
+    }
+
     override fun onDestroy() {
         if (TasksEngine.bridge.activity === this) TasksEngine.bridge.activity = null
         super.onDestroy()
