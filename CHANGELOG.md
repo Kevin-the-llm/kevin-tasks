@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.1.0...v0.2.0) (2026-12-28)
+
+
+### Features
+
+* sort lists, and move tasks by dragging ([#12](https://github.com/Kevin-the-llm/kevin-tasks/issues/12)) ([d0cb2b1](https://github.com/Kevin-the-llm/kevin-tasks/commit/d0cb2b1397fc003a2c4f4c72371926d5070d2c3f))
+
 ## 0.1.0 (2026-12-28)
 
 
