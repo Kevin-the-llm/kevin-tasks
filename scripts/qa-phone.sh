@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs the QA test (app/integration_test/qa_test.dart) and the test of reminders
-# (reminders_test.dart next to it) on a test phone: an Android emulator that
+# Runs the QA test (app/integration_test/qa_test.dart) and the test of what
+# only a phone has (phone_test.dart next to it) on a test phone: an Android emulator that
 # this script makes, starts and stops. Needs Flutter, the Android SDK in
 # ANDROID_HOME, and a machine with KVM (/dev/kvm).
 #   scripts/qa-phone.sh
@@ -102,7 +102,7 @@ check_reminders() {
   # The usual "flutter test" removes the app at the end, and its reminders.
   flutter drive --keep-app-running \
     --driver=test_driver/integration_test.dart \
-    --target=integration_test/reminders_test.dart \
+    --target=integration_test/phone_test.dart \
     --device-id="$phone_serial" || return 1
 
   # Like a person's restart. "adb reboot" stops Android before it saves that the
@@ -117,6 +117,15 @@ check_reminders() {
   # Four hours ahead, although its name has a minus.
   "$adb" -s "$phone_serial" shell cmd alarm set-timezone Etc/GMT-4
   wait_for_reminders 2
+}
+
+# Ticks a task in the widget, while no part of the app itself runs.
+check_widget() {
+  "$adb" -s "$phone_serial" shell appwidget grantbind --package "$app_id" --user 0
+  "$adb" -s "$phone_serial" shell am start -W \
+    -n "$app_id/.WidgetHostActivity" --es list_id demo-tasks
+  ../scripts/press_on_phone.py "$adb" "$phone_serial" "Complete Water the plants" || return 1
+  ../scripts/press_on_phone.py --until-gone "$adb" "$phone_serial" "Complete Water the plants"
 }
 
 # Why Android ended the app, if it did. Flutter only says that the app is gone.
@@ -147,7 +156,7 @@ main() {
     print_phone_log
     exit 1
   fi
-  if ! check_reminders; then
+  if ! check_reminders || ! check_widget; then
     print_phone_log
     exit 1
   fi

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kevin Tasks</string>
+    <string name="widget_description">One of your lists, or the tasks with a star</string>
+    <string name="widget_add">Add a task</string>
+</resources>

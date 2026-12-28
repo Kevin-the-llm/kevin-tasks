@@ -12,7 +12,8 @@ out all of them ([kevin-shared-login](https://github.com/kevin-the-llm/kevin-sha
 dates, deadlines, repeats and stars, sorting and dragging, with an undo for finishing and
 deleting. A change shows on the other devices within a second. On a phone it also works
 away from home: what you change there is sent when home answers again. Reminders come at
-the date and the deadline of a task, on a phone also with the app closed. The import from
+the date and the deadline of a task, on a phone also with the app closed. A widget shows a
+list on the home screen, and text from another app can become a task. The import from
 Google comes next.
 
 What it protects, and what it can't, is in [docs/threat-model.md](docs/threat-model.md).

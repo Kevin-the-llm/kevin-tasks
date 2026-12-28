@@ -4,4 +4,11 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <application>
+        <!-- scripts/qa-phone.sh looks at the widget in it. -->
+        <activity
+            android:name=".WidgetHostActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>
+    </application>
 </manifest>
