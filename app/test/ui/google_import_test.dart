@@ -14,11 +14,35 @@ class _BrokenAccess extends DemoGoogleAccess {
   Future<String?> askForToken() async => throw const GoogleAccessFailed();
 }
 
+/// A person who says no in Google's window, and counts how often it opened.
+class _RefusingAccess extends DemoGoogleAccess {
+  int askedCount = 0;
+
+  @override
+  Future<String?> askForToken() async {
+    askedCount += 1;
+    return null;
+  }
+}
+
 Future<TasksData> _import(WidgetTester tester) async {
   final data = await openTasks(tester, phoneSize, FakeTasksApi(now: testNow));
   await tapOn(tester, find.byTooltip('Settings'));
   await tapOn(tester, find.text('Import from Google Tasks'));
+  await tapOn(tester, find.text('Sign in with Google'));
   return data;
+}
+
+/// Opens the import with another way to ask Google.
+Future<void> _openImport(WidgetTester tester, GoogleAccess access) async {
+  final data = await openTasks(tester, phoneSize, FakeTasksApi(now: testNow));
+  final context = tester.element(find.byType(TasksScreen));
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => GoogleImportScreen(data: data, access: access),
+    ),
+  );
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -56,15 +80,18 @@ void main() {
   });
 
   testWidgets('a phone without the sign-in of Google says so', (tester) async {
-    final data = await openTasks(tester, phoneSize, FakeTasksApi(now: testNow));
-    final context = tester.element(find.byType(TasksScreen));
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => GoogleImportScreen(data: data, access: _BrokenAccess()),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _openImport(tester, _BrokenAccess());
+    await tapOn(tester, find.text('Sign in with Google'));
     expect(find.text(googleAccessFailedWords), findsOneWidget);
-    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Sign in with Google'), findsOneWidget);
+  });
+
+  testWidgets("Google's window opens only after a tap, and a no leaves the button", (tester) async {
+    final access = _RefusingAccess();
+    await _openImport(tester, access);
+    expect(access.askedCount, 0);
+    await tapOn(tester, find.text('Sign in with Google'));
+    expect(access.askedCount, 1);
+    expect(find.text('Sign in with Google'), findsOneWidget);
   });
 }

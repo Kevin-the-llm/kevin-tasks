@@ -112,3 +112,26 @@ class PlainButton extends StatelessWidget {
     ),
   );
 }
+
+/// Starts the login of another service, and says under it what that means.
+class SignInButton extends StatelessWidget {
+  const SignInButton({super.key, required this.label, required this.note, required this.onPressed});
+
+  final String label;
+  final String note;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(minimumSize: const Size(48, 52)),
+        child: Text(label),
+      ),
+      Text(note, style: TextStyle(fontSize: 13, height: 1.4, color: context.palette.soft)),
+    ],
+  );
+}
