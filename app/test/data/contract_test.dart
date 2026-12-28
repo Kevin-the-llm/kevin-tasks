@@ -30,6 +30,8 @@ const _readInPart = {
   'DebugReportList',
   'Done',
   'Error',
+  'GoogleImportReport',
+  'GoogleLists',
   'ZoneList',
 };
 

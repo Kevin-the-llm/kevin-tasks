@@ -112,7 +112,7 @@ class TaskStore:
                 parent = self.open_parent(user_id, task.parent_id)
                 task = dataclasses.replace(task, list_id=parent.list_id)
             check_fits(task, has_subtasks=False)
-            self._check_room(user_id)
+            self.check_room(user_id, 1)
             self.check_room_in_list(task.list_id, [task])
             task = dataclasses.replace(
                 task,
@@ -241,10 +241,10 @@ class TaskStore:
         self.database.execute(
             "DELETE FROM tasks WHERE deleted_at < ?", (self.now() - SECONDS_DELETED_KEPT,))
 
-    def _check_room(self, user_id):
+    def check_room(self, user_id, new_count):
         """Stops a person from filling the store."""
         row = self.database.row("SELECT COUNT(*) AS count FROM tasks WHERE owner_id = ?", (user_id,))
-        if row["count"] >= MOST_TASKS:
+        if row["count"] + new_count > MOST_TASKS:
             raise Refused("too_many")
 
     def check_room_in_list(self, list_id, new_tasks):

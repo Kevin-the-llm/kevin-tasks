@@ -12,19 +12,21 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from ..google.client import GoogleTasksClient
 from ..logjson import hide_id, log
 from ..metrics import Registry
 from ..store.answers import AnswerStore
 from ..store.changes import ChangeStore
 from ..store.database import Database
 from ..store.debug_reports import DebugReportStore
+from ..store.google_import import GoogleImporter
 from ..store.lists import ListStore
 from ..store.people import PeopleStore
 from ..store.problems import NotFound, Refused
 from ..store.task_finishing import TaskFinisher
 from ..store.task_moves import TaskMover
 from ..store.tasks import TaskStore
-from . import debug_calls, validate
+from . import debug_calls, google_calls, validate
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import PATHS_WITHOUT_LOGIN, ROUTES
 from .connection import is_post_quantum
@@ -42,7 +44,11 @@ from .sync_calls import LIVE_PATH, LiveConnections
 MAX_JSON_BYTES = 2 * 1024 * 1024
 
 # The calls that ignore an Idempotency-Key. Their answers are not kept.
-CALLS_WITHOUT_KEY = (debug_calls.post_debug_report,)
+CALLS_WITHOUT_KEY = (
+    debug_calls.post_debug_report,
+    google_calls.post_google_lists,
+    google_calls.post_google_import,
+)
 
 MAX_CONNECTIONS = 200
 SLOW_CLIENT_SECONDS = 60
@@ -63,6 +69,8 @@ class Services:
     tasks: TaskStore
     task_mover: TaskMover
     task_finisher: TaskFinisher
+    google: GoogleTasksClient
+    google_importer: GoogleImporter
     changes: ChangeStore
     answers: AnswerStore
     debug_reports: DebugReportStore

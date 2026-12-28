@@ -150,6 +150,16 @@ class NewTaskTest(TasksTestCase):
         self.act(TRIP, "restore")
         self.move(TRIP, list_id=GROCERIES_ID)
 
+    def test_a_finished_task_goes_into_a_list_that_is_too_long(self):
+        self.make_task(TRIP, list_id=GROCERIES_ID)
+        self.make_task()
+        self.complete(MILK)
+        with unittest.mock.patch.object(task_store, "MOST_OPEN_TASKS_IN_LIST", 0):
+            self.assertEqual(self.move(MILK, list_id=GROCERIES_ID)["list_id"], GROCERIES_ID)
+            self.delete(MILK)
+            self.act(MILK, "restore")
+        self.assertFalse(self.is_open(MILK))
+
     def test_a_new_subtask_opens_its_finished_parent(self):
         self.make_task(TRIP)
         self.complete(TRIP)
