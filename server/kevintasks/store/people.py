@@ -28,6 +28,11 @@ class PeopleStore:
                 "ON CONFLICT (user_id) DO UPDATE SET data = excluded.data",
                 (person.id, int(time.time()), sealed_data))
 
+    def find(self, user_id):
+        """Returns somebody who has signed in before, or None."""
+        name = self._saved_name(user_id)
+        return None if name is None else Person(user_id, name)
+
     def _saved_name(self, user_id):
         """Returns the name kept for a person, or None for a new one."""
         row = self.database.row("SELECT data FROM people WHERE user_id = ?", (user_id,))

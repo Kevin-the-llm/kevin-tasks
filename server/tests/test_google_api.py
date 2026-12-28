@@ -7,10 +7,10 @@ import unittest.mock
 import urllib.error
 import urllib.parse
 
-from test_tasks_api import GROCERIES_ID, TasksTestCase
-
 from kevintasks.google.client import GoogleTasksClient
 from kevintasks.store import tasks as task_store
+from tests.service_for_tests import wait_until
+from tests.test_tasks_api import GROCERIES_ID, TasksTestCase
 
 TOKEN = "made-up-google-token"
 HOME = "google-home"
@@ -234,6 +234,7 @@ class GoogleApiTest(TasksTestCase):
     def test_the_token_and_the_words_are_in_no_log(self):
         with unittest.mock.patch("sys.stdout", io.StringIO()) as output:
             self.import_list()
+            wait_until(lambda: "/v1/google/import" in output.getvalue())
         self.assertIn("/v1/google/import", output.getvalue())
         for private in (TOKEN, HOME, "Trip"):
             self.assertNotIn(private, output.getvalue())

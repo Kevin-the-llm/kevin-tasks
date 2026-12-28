@@ -19,6 +19,9 @@ MOST_LINKS = 20
 FIRST_YEAR = 1900
 LAST_YEAR = 2200
 
+# How far apart the days are that another service can ask for.
+MOST_SERVICE_DAYS = 62
+
 LIST_SORTS = ("mine", "date", "deadline", "starred", "title")
 
 
@@ -277,6 +280,13 @@ def new_task(body):
     return _rename_starred(checked_fields(body, checks, required=("id", "list_id", "title")))
 
 
+def new_service_task(body):
+    """Returns the fields of a task that another service makes."""
+    names = ("title", "date", "time", "notes")
+    checks = {name: TASK_CHECKS[name] for name in names}
+    return checked_fields(body, checks, required=("title",))
+
+
 def task_change(body):
     """Returns the fields of a task to change, with starred as is_starred."""
     return _rename_starred(checked_fields(body, TASK_CHECKS))
@@ -315,6 +325,21 @@ def completed_query(query):
     if not is_seq(completed_at):
         raise bad_request("before is not valid")
     return list_id, (int(completed_at), app_made_id("before", task_id))
+
+
+def service_days(query):
+    """Returns the first and the last day that a service asks for, or None when it
+    asks for the late tasks."""
+    if "late" in query:
+        if len(query) != 1 or _one_value(query, "late") != "true":
+            raise bad_request("send late=true alone")
+        return None
+    first_day = day("from", _one_value(query, "from"))
+    last_day = day("to", _one_value(query, "to"))
+    days_apart = datetime.date.fromisoformat(last_day) - datetime.date.fromisoformat(first_day)
+    if not 0 <= days_apart.days <= MOST_SERVICE_DAYS:
+        raise bad_request(f"to must be 0 to {MOST_SERVICE_DAYS} days after from")
+    return first_day, last_day
 
 
 def optional_cursor(query):

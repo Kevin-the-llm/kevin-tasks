@@ -4,6 +4,7 @@ import http.client
 import json
 import tempfile
 import threading
+import time
 
 from kevintasks.api.auth import LoginCheckDown, user_id_for
 from kevintasks.api.connection import DEFAULT_VPN_NETWORKS, parse_networks
@@ -34,7 +35,11 @@ class FakeAuth:
 
     def __init__(self):
         self.people_by_token = {"alex": ALEX, "sam": SAM}
+        self.owners = {ALEX.id, SAM.id, "u_new@example.com"}
         self.is_down = False
+
+    def is_owner(self, user_id):
+        return user_id in self.owners
 
     def person_for(self, token):
         if self.is_down:
@@ -46,6 +51,13 @@ def run_housekeeping(service):
     """Does what the service does by itself once a day."""
     services = service.services
     Housekeeping(services.tasks, services.changes, services.answers).run_once()
+
+
+def wait_until(is_true):
+    """Waits for what the server does after its answer, like its log line."""
+    deadline = time.monotonic() + 5
+    while not is_true() and time.monotonic() < deadline:
+        time.sleep(0.01)
 
 
 def refuse_to_open(_request, timeout):

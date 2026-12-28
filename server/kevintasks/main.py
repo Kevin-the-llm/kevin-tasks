@@ -76,7 +76,8 @@ def make_services(environment):
         answers=AnswerStore(database),
         debug_reports=DebugReportStore(find_debug_folder(environment)),
         metrics=Registry(),
-        vpn_networks=parse_networks(environment.get("KEVINTASKS_VPN_NETS", DEFAULT_VPN_NETWORKS)))
+        vpn_networks=parse_networks(environment.get("KEVINTASKS_VPN_NETS", DEFAULT_VPN_NETWORKS)),
+        service_secret=environment.get("KEVINTASKS_SERVICE_SECRET") or None)
 
 
 def main():

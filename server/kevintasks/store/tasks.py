@@ -68,6 +68,22 @@ class TaskStore:
             (user_id, self.now() - SECONDS_COMPLETED_SENT))
         return [self._read(row) for row in rows]
 
+    def list_open_between(self, user_id, first_day, last_day):
+        """Returns the open tasks dated from one day to another, the earliest first."""
+        rows = self.database.rows(
+            "SELECT * FROM tasks WHERE owner_id = ? AND date BETWEEN ? AND ? "
+            "AND completed_at IS NULL AND deleted_at IS NULL "
+            "ORDER BY date, time IS NOT NULL, time, position, id", (user_id, first_day, last_day))
+        return [self._read(row) for row in rows]
+
+    def list_open_before(self, user_id, day):
+        """Returns the open tasks with a date before a day, the earliest first."""
+        rows = self.database.rows(
+            "SELECT * FROM tasks WHERE owner_id = ? AND date < ? "
+            "AND completed_at IS NULL AND deleted_at IS NULL "
+            "ORDER BY date, time IS NOT NULL, time, position, id", (user_id, day))
+        return [self._read(row) for row in rows]
+
     def list_group(self, list_id, parent_id):
         """Returns the tasks with the same list and parent, in their order."""
         rows = self.database.rows(
