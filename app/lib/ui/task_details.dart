@@ -144,9 +144,8 @@ class TaskDetails extends StatelessWidget {
     ),
     if (whyNoRepeat(data, task) case final reason?) EmptyWords(reason),
     const SizedBox(height: 14),
-    if (task.isRepeating)
-      const EmptyWords("A repeating task can't have subtasks or a deadline.")
-    else if (task.parentId == null)
+    if (task.isRepeating) const EmptyWords("A repeating task can't have a deadline."),
+    if (task.parentId == null)
       // With the key, the card and its open field stay when a line above it comes or goes.
       SubtasksCard(key: const ValueKey('subtasks'), data: data, task: task),
   ];

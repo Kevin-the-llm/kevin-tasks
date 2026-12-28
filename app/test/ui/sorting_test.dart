@@ -166,7 +166,6 @@ void main() {
     final before = _titlesAtHome(home);
     await _dragTo(tester, 'Water the plants', _under(tester, 'Plan the trip to Lyon'));
     await _dragTo(tester, 'Plan the trip to Lyon', _under(tester, 'Send the school form'));
-    await _dragTo(tester, 'Send the school form', _under(tester, 'Water the plants'));
     expect(_titlesAtHome(home), before);
     expect(find.byType(SnackBar), findsNothing);
   });

@@ -16,7 +16,7 @@ TasksRefused _refuse(String code) => TasksRefused(switch (code) {
   'default_list' => "Your default list can't be deleted.",
   'needs_date' => 'A time or a repeat needs a date.',
   'repeats_with_deadline' => "A repeating task can't have a deadline.",
-  'repeats_with_subtasks' => "A repeating task can't have subtasks.",
+  'subtask_repeats' => "A subtask can't repeat.",
   _ => "A subtask can't have subtasks.",
 }, code: code);
 
@@ -128,7 +128,7 @@ class TaskBook {
       position: others.isEmpty ? _step : others.first.position - _step,
     );
     final task = empty.changed(_withStar(empty, {...fields, 'list_id': listId}, now));
-    _checkFits(task, hasSubtasks: false);
+    _checkFits(task);
     if (parentId != null) _openParent(parentId);
     _noteRepeatStart(task);
     return _tasks[taskId] = task;
@@ -137,7 +137,7 @@ class TaskBook {
   Task changeTask(String taskId, Map<String, Object?> fields, DateTime now) {
     final task = _get(taskId);
     final changed = task.changed(_withStar(task, fields, now));
-    _checkFits(changed, hasSubtasks: subtasks(taskId).isNotEmpty);
+    _checkFits(changed);
     if (changed.rrule != task.rrule || changed.date != task.date) _noteRepeatStart(changed);
     return _save(changed, {});
   }
@@ -158,11 +158,11 @@ class TaskBook {
     }
   }
 
-  void _checkFits(Task task, {required bool hasSubtasks}) {
+  void _checkFits(Task task) {
     if (task.date == null && (task.time != null || task.rrule != null)) throw _refuse('needs_date');
     if (task.rrule == null) return;
     if (task.deadline != null) throw _refuse('repeats_with_deadline');
-    if (hasSubtasks || task.parentId != null) throw _refuse('repeats_with_subtasks');
+    if (task.parentId != null) throw _refuse('subtask_repeats');
   }
 
   /// A finished parent opens when it gets an open subtask.
@@ -174,7 +174,6 @@ class TaskBook {
   Task _checkParent(String parentId) {
     final parent = _get(parentId);
     if (parent.parentId != null) throw _refuse('too_deep');
-    if (parent.isRepeating) throw _refuse('repeats_with_subtasks');
     return parent;
   }
 
@@ -193,7 +192,7 @@ class TaskBook {
       listId = _checkParent(parentId).listId;
     }
     final moved = task.changed({'list_id': listId, 'parent_id': parentId});
-    _checkFits(moved, hasSubtasks: ownSubtasks.isNotEmpty);
+    _checkFits(moved);
     final others = group(listId, parentId).where((other) => other.id != taskId).toList();
     final ids = _insertAfter([for (final other in others) other.id], taskId, place.previousId);
     if (parentId != null && !task.isCompleted) _openParent(parentId);
@@ -223,8 +222,8 @@ class TaskBook {
     final following = _followingDate(task, today ?? dayOf(now));
     if (following == null) return _finish(task, now);
     return [
-      _leaveCopy(task, date!, now, nextDate: following),
-      _save(task, {'date': writeDay(following)}),
+      ..._leaveCopies(task, date!, now, nextDate: following),
+      ..._startNextDate(task, following),
     ];
   }
 
@@ -235,30 +234,61 @@ class TaskBook {
     if (date.isBefore(_repeatStarts[task.id] ?? task.date!)) return [task];
     final copyId = _nameFirstCopy(task.id, date);
     if (_tasks.containsKey(copyId) || _deleted.containsKey(copyId)) return [task];
-    return [_leaveCopy(task, date, now), task];
+    return [..._leaveCopies(task, date, now), task];
   }
 
-  Task _leaveCopy(Task task, DateTime date, DateTime now, {DateTime? nextDate}) {
+  /// Makes the finished copies of a task and its subtasks for [date]. A subtask that
+  /// was ticked before keeps its moment.
+  List<Task> _leaveCopies(Task task, DateTime date, DateTime now, {DateTime? nextDate}) {
+    final completedAt = writeMoment(now);
     final copy = task.changed({
-      'id': _nameCopy(task.id, date),
+      'id': _nameCopy(task.id, date, null),
       'date': writeDay(date),
       'rrule': null,
-      'completed_at': writeMoment(now),
+      'completed_at': completedAt,
       'revision': 1,
     });
-    put(copy);
-    _origins[copy.id] = (seriesId: task.id, nextDate: nextDate);
-    return copy;
+    _putCopy(copy, task.id, nextDate);
+    final copies = [copy];
+    for (final subtask in subtasks(task.id)) {
+      final subtaskCopy = subtask.changed({
+        'id': _nameCopy(subtask.id, date, copy.id),
+        'parent_id': copy.id,
+        if (!subtask.isCompleted) 'completed_at': completedAt,
+        'revision': 1,
+      });
+      _putCopy(subtaskCopy, subtask.id, null);
+      copies.add(subtaskCopy);
+    }
+    return copies;
   }
 
+  void _putCopy(Task copy, String seriesId, DateTime? nextDate) {
+    put(copy);
+    _origins[copy.id] = (seriesId: seriesId, nextDate: nextDate);
+  }
+
+  /// Moves a repeating task along, and opens its subtasks for that date.
+  List<Task> _startNextDate(Task task, DateTime date) => [
+    _save(task, {'date': writeDay(date)}),
+    for (final subtask in subtasks(task.id))
+      if (subtask.isCompleted) _open(subtask),
+  ];
+
   /// The id of the finished copy for [date]. It is the same each time, unless that
-  /// copy was opened again and is a task of its own now.
-  String _nameCopy(String seriesId, DateTime date) {
+  /// copy was opened again or moved, and is a task of its own now.
+  String _nameCopy(String seriesId, DateTime date, String? parentId) {
     var copyId = _nameFirstCopy(seriesId, date);
-    while (_tasks.containsKey(copyId) && _origins[copyId]?.seriesId != seriesId) {
+    while (_isTaskOfItsOwn(copyId, seriesId, parentId)) {
       copyId = '$copyId-again';
     }
     return copyId;
+  }
+
+  bool _isTaskOfItsOwn(String copyId, String seriesId, String? parentId) {
+    final copy = _tasks[copyId];
+    if (copy == null) return false;
+    return _origins[copyId]?.seriesId != seriesId || copy.parentId != parentId;
   }
 
   String _nameFirstCopy(String seriesId, DateTime date) => '$seriesId-${writeDay(date)}';
@@ -270,9 +300,7 @@ class TaskBook {
     if (task.isCompleted || task.date != date) return [task];
     final following = _followingDate(task, today ?? dayOf(now));
     if (following == null) return _finish(task, now);
-    return [
-      _save(task, {'date': writeDay(following)}),
-    ];
+    return _startNextDate(task, following);
   }
 
   DateTime? _followingDate(Task task, DateTime today) {
@@ -298,12 +326,8 @@ class TaskBook {
     final origin = _origins[taskId];
     final series = _tasks[origin?.seriesId];
     final canGoBack = series != null && !series.isCompleted && series.date == origin!.nextDate;
-    if (canGoBack && ownSubtasks.isEmpty) {
-      _tasks.remove(taskId);
-      _origins.remove(taskId);
-      return [
-        _save(series, {'date': writeDay(task.date!)}),
-      ];
+    if (canGoBack && _cameWithSeries(series, ownSubtasks)) {
+      return _takeCopiesBack(series, task, ownSubtasks);
     }
     final parentId = task.parentId;
     return [
@@ -312,6 +336,35 @@ class TaskBook {
         if (subtask.completedAt == task.completedAt) _open(subtask),
       if (parentId != null) _openParent(parentId),
     ];
+  }
+
+  /// True when all subtasks of a copy are copies too, of subtasks that the repeating
+  /// task still has. Any other would get lost.
+  bool _cameWithSeries(Task series, List<Task> copiedSubtasks) => copiedSubtasks.every(
+    (copied) => _tasks[_origins[copied.id]?.seriesId]?.parentId == series.id,
+  );
+
+  /// Moves a repeating task back to the date of its copy, with the ticks of that
+  /// date. The copies go for good.
+  List<Task> _takeCopiesBack(Task series, Task copy, List<Task> copiedSubtasks) {
+    final changed = [
+      _save(series, {'date': writeDay(copy.date!)}),
+    ];
+    for (final copied in copiedSubtasks) {
+      final wasTicked = copied.completedAt != copy.completedAt;
+      final subtask = _tasks[_origins[copied.id]!.seriesId]!;
+      changed.add(
+        _save(subtask, {'completed_at': wasTicked ? writeMoment(copied.completedAt!) : null}),
+      );
+      _forget(copied.id);
+    }
+    _forget(copy.id);
+    return changed;
+  }
+
+  void _forget(String taskId) {
+    _tasks.remove(taskId);
+    _origins.remove(taskId);
   }
 
   void deleteTask(String taskId) {

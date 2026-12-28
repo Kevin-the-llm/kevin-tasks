@@ -82,10 +82,7 @@ class TaskMoves {
     return TaskPlace(listId: parent.listId, parentId: parent.id, previousId: others.lastOrNull?.id);
   }
 
-  /// A subtask has no subtasks, and nothing that repeats is or has one.
+  /// A subtask has no subtasks, and doesn't repeat.
   bool _fitsUnder(Task task, Task parent) =>
-      parent.parentId == null &&
-      !parent.isRepeating &&
-      !task.isRepeating &&
-      data.subtasks(task).isEmpty;
+      parent.parentId == null && !task.isRepeating && data.subtasks(task).isEmpty;
 }

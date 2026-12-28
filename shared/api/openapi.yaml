@@ -399,7 +399,9 @@ paths:
 
 
         A repeating task leaves a finished copy behind and moves to its next date.
-        When the rule has no more dates, the task itself is finished.
+        Its subtasks are copied too, and are then open again. The copies keep which
+        ones were finished before. When the rule has no more dates, the task itself
+        is finished.
 
 
         When date is not the date that the task has now, another device was first.
@@ -429,8 +431,8 @@ paths:
     post:
       summary: Move a repeating task to its next date without finishing it.
       description: >
-        A date that is not the one the task has now changes nothing, as in
-        complete. When the rule has no more dates, the task is finished. A task
+        Its subtasks are open again then. A date that is not the one the task has
+        now changes nothing. When the rule has no more dates, the task is finished. A task
         that does not repeat is answered 400.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -458,8 +460,10 @@ paths:
       description: >
         The subtasks that were finished together with it open too. A subtask opens
         its parent. The finished copy of a repeating task goes away, and the task
-        goes back to that date, if it is still on the next one. Otherwise the copy
-        becomes an ordinary open task.
+        goes back to that date, if it is still on the next one. The subtasks that
+        were finished before the task are then finished again. Otherwise the copy
+        becomes an ordinary open task. It also does when it has a subtask that the
+        repeating task doesn't have.
 
 
         A task that is not in the answer but was asked for is gone.
@@ -482,9 +486,8 @@ paths:
       summary: Bring back a deleted task, with the subtasks that were deleted with it.
       description: >
         A subtask can only come back while its parent is there: without it the
-        answer is 404. It is 409 with too_deep or repeats_with_subtasks when the
-        parent has become a subtask or a repeating task since. A task that is not
-        deleted is answered as it is.
+        answer is 404. It is 409 with too_deep when the parent has become a subtask
+        since. A task that is not deleted is answered as it is.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       responses:
@@ -865,8 +868,7 @@ components:
     Refused:
       description: >
         The fields are right by themselves, but don't go together. The body's code
-        says why. repeats_with_subtasks: a rule on a task with subtasks, or a
-        subtask under a repeating task. repeats_with_deadline: a rule and a
+        says why. subtask_repeats: a rule on a subtask. repeats_with_deadline: a rule and a
         deadline. needs_date: a time or a rule without a date. too_deep: a subtask
         under a subtask, or a parent that would become one. default_list: deleting
         the default list. habitica_list: deleting the list that new tasks from

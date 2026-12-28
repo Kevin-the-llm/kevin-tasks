@@ -75,8 +75,7 @@ void main() {
       change('demo-plants', {'deadline': date}),
       _refusesWith('repeats_with_deadline'),
     );
-    await expectLater(change('demo-trip', rule), _refusesWith('repeats_with_subtasks'));
-    await expectLater(change('demo-hotel', rule), _refusesWith('repeats_with_subtasks'));
+    await expectLater(change('demo-hotel', rule), _refusesWith('subtask_repeats'));
     await expectLater(change('gone', {'title': 'x'}), _isMissing);
   });
 
@@ -130,6 +129,69 @@ void main() {
     expect(find(copy.id).isCompleted, isFalse);
   });
 
+  group('a repeating task with two subtasks, of which one is ticked,', () {
+    /// The subtasks of the trip that are finished.
+    List<String> ticked() => [
+      for (final task in api.book.subtasks('demo-trip'))
+        if (task.isCompleted) task.id,
+    ];
+
+    Future<List<Task>> finish() async {
+      now = now.add(const Duration(hours: 1));
+      return api.completeTask('demo-trip', _today, finishedAt: now, key: 'k');
+    }
+
+    setUp(() async {
+      final rule = {'date': writeDay(_today), 'rrule': 'FREQ=DAILY', 'deadline': null};
+      await change('demo-trip', rule);
+      await api.completeTask('demo-hotel', null, finishedAt: _noon, key: 'k');
+    });
+
+    test('leaves copies of them, and has them open again', () async {
+      final copy = (await finish()).first;
+
+      final copies = api.book.subtasks(copy.id);
+      expect([for (final task in copies) task.completedAt], [now, _noon]);
+      expect(ticked(), isEmpty);
+    });
+
+    test('has them open again after a skip', () async {
+      await api.skipTask('demo-trip', _today, key: 'k');
+
+      expect(ticked(), isEmpty);
+    });
+
+    test('gets its ticks back when the copy opens', () async {
+      final copy = (await finish()).first;
+      await api.completeTask('demo-tickets', null, finishedAt: now, key: 'k');
+      await api.reopenTask(copy.id, key: 'k');
+
+      expect(find('demo-trip').date, _today);
+      expect(ticked(), ['demo-hotel']);
+      expect(api.book.findTask(copy.id), isNull);
+      expect(api.book.subtasks(copy.id), isEmpty);
+    });
+
+    test('keeps a copy with a subtask that it lost as a task of its own', () async {
+      final copy = (await finish()).first;
+      await api.deleteTask('demo-hotel', key: 'k');
+      await api.reopenTask(copy.id, key: 'k');
+
+      expect(find(copy.id).isCompleted, isFalse);
+      expect(api.book.subtasks(copy.id), hasLength(2));
+      expect(find('demo-trip').date, addDays(_today, 1));
+    });
+
+    test('is finished with them after its last date', () async {
+      await change('demo-trip', {'rrule': 'FREQ=DAILY;COUNT=1'});
+      await finish();
+      expect(ticked(), ['demo-tickets', 'demo-hotel']);
+
+      await api.reopenTask('demo-trip', key: 'k');
+      expect(ticked(), ['demo-hotel']);
+    });
+  });
+
   test('a subtask comes back to where its parent is now', () async {
     final subtask = ids('demo-tasks', 'demo-trip').first;
     await api.deleteTask(subtask, key: 'k');
@@ -159,10 +221,7 @@ void main() {
   test('a refused change leaves the finished parent finished', () async {
     await api.completeTask('demo-trip', null, finishedAt: _noon, key: 'k');
 
-    await expectLater(
-      move('demo-plants', under: 'demo-trip'),
-      _refusesWith('repeats_with_subtasks'),
-    );
+    await expectLater(move('demo-plants', under: 'demo-trip'), _refusesWith('subtask_repeats'));
     final fields = {
       'id': 'new',
       'list_id': 'demo-tasks',
@@ -202,10 +261,6 @@ void main() {
 
     await expectLater(move('demo-apples', under: 'demo-form'), _refusesWith('too_deep'));
     await expectLater(move('demo-trip', under: 'demo-apples'), _refusesWith('too_deep'));
-    await expectLater(
-      move('demo-apples', under: 'demo-plants'),
-      _refusesWith('repeats_with_subtasks'),
-    );
     await expectLater(move('demo-form', after: 'demo-apples'), _isMissing);
   });
 

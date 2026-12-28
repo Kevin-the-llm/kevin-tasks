@@ -4,7 +4,7 @@ import datetime
 import unittest
 import uuid
 
-from tests.test_tasks_api import BREAD, DAY, MILK, TICKETS, TasksTestCase
+from tests.test_tasks_api import BREAD, DAY, HOTEL, MILK, TICKETS, TRIP, TasksTestCase
 
 MONDAY = "2027-01-04"
 TUESDAY = "2027-01-05"
@@ -217,18 +217,101 @@ class RuleTest(RepeatingTestCase):
         self.assert_refused(
             409, "PATCH", f"/v1/tasks/{MILK}", {"deadline": MONDAY}, code="repeats_with_deadline")
 
-    def test_repeats_with_subtasks(self):
-        body = {"id": TICKETS, "list_id": self.list_id, "title": "Tickets", "parent_id": MILK}
-        self.assert_refused(409, "POST", "/v1/tasks", body, code="repeats_with_subtasks")
+    def test_subtask_repeats(self):
         self.make_trip()
         rule = {"date": MONDAY, "rrule": "FREQ=DAILY"}
-        for task_id in (TICKETS, self.group()[0]):
-            self.assert_refused(409, "PATCH", f"/v1/tasks/{task_id}", rule, code="repeats_with_subtasks")
+        self.assert_refused(409, "PATCH", f"/v1/tasks/{TICKETS}", rule, code="subtask_repeats")
+        body = {"id": BREAD, "list_id": self.list_id, "title": "Bread", "parent_id": TRIP, **rule}
+        self.assert_refused(409, "POST", "/v1/tasks", body, code="subtask_repeats")
+        place = {"list_id": self.list_id, "parent_id": TRIP, "previous_id": None}
+        self.assert_refused(409, "POST", f"/v1/tasks/{MILK}/move", place, code="subtask_repeats")
+
+    def test_a_task_with_subtasks_can_repeat(self):
+        self.make_trip()
+        self.change(TRIP, date=MONDAY, rrule="FREQ=DAILY")
         self.make_task(BREAD)
-        for task_id, parent_id in ((BREAD, MILK), (MILK, BREAD)):
-            place = {"list_id": self.list_id, "parent_id": parent_id, "previous_id": None}
-            self.assert_refused(
-                409, "POST", f"/v1/tasks/{task_id}/move", place, code="repeats_with_subtasks")
+        self.move(BREAD, parent_id=TRIP)
+        self.assertEqual(self.group(parent_id=TRIP), [BREAD, TICKETS, HOTEL])
+
+
+class SubtasksTest(RepeatingTestCase):
+    """The trip repeats every day. Tickets was ticked an hour ago, and Hotel is open."""
+
+    def setUp(self):
+        super().setUp()
+        self.make_trip()
+        self.change(TRIP, date=MONDAY, rrule="FREQ=DAILY")
+        self.ticked_at = self.now
+        self.complete(TICKETS)
+        self.now += 60 * 60
+        self.trip_copy, self.tickets_copy, self.hotel_copy = (
+            str(uuid.uuid5(uuid.UUID(task_id), MONDAY)) for task_id in (TRIP, TICKETS, HOTEL))
+
+    def assert_trip(self, date, ticked):
+        """Checks the date of the trip, and which of its subtasks are finished."""
+        self.assertEqual(self.kept(TRIP).date, date)
+        self.assertEqual({task_id for task_id in (TICKETS, HOTEL) if not self.is_open(task_id)}, ticked)
+
+    def test_finish(self):
+        changed = self.complete(TRIP, MONDAY)
+        self.assertEqual(
+            set(changed), {TRIP, TICKETS, self.trip_copy, self.tickets_copy, self.hotel_copy})
+        self.assertEqual(self.group(parent_id=self.trip_copy), [self.tickets_copy, self.hotel_copy])
+        self.assertEqual(self.kept(self.tickets_copy).completed_at, self.ticked_at)
+        self.assertEqual(self.kept(self.hotel_copy).completed_at, self.now)
+        self.assert_trip(TUESDAY, ticked=set())
+
+    def test_skip(self):
+        self.assertEqual(set(self.skip(TRIP, MONDAY)), {TRIP, TICKETS})
+        self.assert_trip(TUESDAY, ticked=set())
+
+    def test_reopen_brings_back_what_was_ticked(self):
+        self.complete(TRIP, MONDAY)
+        self.complete(HOTEL)
+        self.assertEqual(set(self.act(self.trip_copy, "reopen")), {TRIP, TICKETS, HOTEL})
+        self.assert_trip(MONDAY, ticked={TICKETS})
+        self.assertEqual(self.kept(TICKETS).completed_at, self.ticked_at)
+        self.assertEqual(self.group(parent_id=self.trip_copy), [])
+        self.assertNotIn(self.trip_copy, self.group())
+
+    def test_reopen_after_a_subtask_of_the_copy_was_deleted(self):
+        self.complete(TRIP, MONDAY)
+        self.delete(self.hotel_copy)
+        self.act(self.trip_copy, "reopen")
+        self.assert_trip(MONDAY, ticked={TICKETS})
+
+    def test_a_subtask_that_the_series_lost_makes_the_copy_a_task_of_its_own(self):
+        self.complete(TRIP, MONDAY)
+        self.delete(HOTEL)
+        self.act(self.trip_copy, "reopen")
+        self.assertTrue(self.is_open(self.trip_copy))
+        self.assertTrue(self.is_open(self.hotel_copy))
+        self.assertFalse(self.is_open(self.tickets_copy))
+        self.assertEqual(self.kept(TRIP).date, TUESDAY)
+
+    def test_the_last_date(self):
+        self.change(TRIP, rrule="FREQ=DAILY;COUNT=1")
+        self.assertEqual(set(self.complete(TRIP, MONDAY)), {TRIP, HOTEL})
+        self.assert_trip(MONDAY, ticked={TICKETS, HOTEL})
+        self.act(TRIP, "reopen")
+        self.assert_trip(MONDAY, ticked={TICKETS})
+        self.assertEqual(set(self.skip(TRIP, MONDAY)), {TRIP, HOTEL})
+
+    def test_a_copy_of_its_own_is_not_written_over(self):
+        self.complete(TRIP, MONDAY)
+        self.skip(TRIP, TUESDAY)
+        self.act(self.trip_copy, "reopen")
+        self.change(TRIP, date=MONDAY)
+        self.complete(TRIP, MONDAY)
+        self.assertEqual(self.group(parent_id=self.trip_copy), [self.tickets_copy, self.hotel_copy])
+        self.assertEqual(self.kept(self.tickets_copy).completed_at, self.ticked_at)
+
+    def test_a_date_that_was_skipped_meanwhile_gets_copies_too(self):
+        self.skip(TRIP, MONDAY)
+        self.complete(TRIP, MONDAY)
+        self.assertEqual(self.group(parent_id=self.trip_copy), [self.tickets_copy, self.hotel_copy])
+        self.assertEqual(self.kept(self.tickets_copy).completed_at, self.now)
+        self.assert_trip(TUESDAY, ticked=set())
 
 
 if __name__ == "__main__":
