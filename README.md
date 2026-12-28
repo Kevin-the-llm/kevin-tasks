@@ -47,6 +47,7 @@ Every setting is an environment variable.
 | `KEVINTASKS_DEBUG_DIR` | Where the app's debug reports are kept, default `debug-reports` next to the store's file |
 | `KEVINTASKS_VPN_NETS` | Your VPN's client networks, so the app can say how it connected |
 | `KEVINTASKS_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
+| `KEVINTASKS_SERVICE_SECRET` | Optional: the secret that Kevin's other services share (`MCP_TRUSTED_SECRET`). With it they can read a person's dated tasks, and add, finish and delete tasks. Without it their calls are off |
 | `KEVINTASKS_PORT`, `KEVINTASKS_METRICS_PORT` | The API (8080) and Prometheus `/metrics` (9100). `/metrics` has no login: never publish 9100 |
 
 The web app and the API share one host. The ingress sends `/v1/` to the service and

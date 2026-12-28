@@ -18,6 +18,9 @@ WRITING_METHODS = HTTP_METHODS - {"get"}
 IDEMPOTENCY_KEY = {"$ref": "#/components/parameters/IdempotencyKey"}
 PATHS_WITHOUT_LOGIN = {"/v1/health"}
 
+# Kevin's other services make these calls, with a secret.
+SERVICE_PATHS = "/v1/service/"
+
 CALLS_WITHOUT_KEY = {
     # A second copy of a report does no harm.
     ("/v1/debug-reports", "post"),
@@ -78,6 +81,10 @@ class ApiFileTest(unittest.TestCase):
             with self.subTest(path=path, method=method):
                 if path in PATHS_WITHOUT_LOGIN:
                     self.assertEqual(operation["security"], [])
+                    continue
+                if path.startswith(SERVICE_PATHS):
+                    self.assertEqual(operation["security"], [{"kevinService": []}])
+                    self.assertIn("401", operation["responses"])
                     continue
                 self.assertNotIn("security", operation, "uses the global login")
                 self.assertIn("401", operation["responses"])

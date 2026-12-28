@@ -26,7 +26,7 @@ from ..store.problems import NotFound, Refused
 from ..store.task_finishing import TaskFinisher
 from ..store.task_moves import TaskMover
 from ..store.tasks import TaskStore
-from . import debug_calls, google_calls, validate
+from . import debug_calls, google_calls, service_calls, validate
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import PATHS_WITHOUT_LOGIN, ROUTES
 from .connection import is_post_quantum
@@ -76,6 +76,8 @@ class Services:
     debug_reports: DebugReportStore
     metrics: Registry
     vpn_networks: list
+    # What Kevin's other services prove themselves with. None turns their calls off.
+    service_secret: str | None = None
     live_connections: LiveConnections = dataclasses.field(default_factory=LiveConnections)
     keepalive_seconds: float = KEEPALIVE_SECONDS
 
@@ -160,7 +162,9 @@ class ApiRequest(BaseHTTPRequestHandler):
         try:
             if route is None:
                 raise _no_such_call(allowed_methods)
-            if route.template not in PATHS_WITHOUT_LOGIN:
+            if route.template in service_calls.SERVICE_PATHS:
+                self.person = service_calls.find_person(self)
+            elif route.template not in PATHS_WITHOUT_LOGIN:
                 self._sign_in()
             if route.template == LIVE_PATH:
                 route.answer(self)

@@ -34,7 +34,11 @@ class FakeAuth:
 
     def __init__(self):
         self.people_by_token = {"alex": ALEX, "sam": SAM}
+        self.owners = {ALEX.id, SAM.id, "u_new@example.com"}
         self.is_down = False
+
+    def is_owner(self, user_id):
+        return user_id in self.owners
 
     def person_for(self, token):
         if self.is_down:

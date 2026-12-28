@@ -22,7 +22,8 @@ final _roundTrips = <String, Object? Function(Map<String, Object?>)>{
   },
 };
 
-/// What the app reads only a part of. http_tasks_api_test.dart reads those.
+/// What the app reads only a part of, or not at all. http_tasks_api_test.dart reads
+/// the first ones.
 const _readInPart = {
   'Cleared',
   'Connection',
@@ -32,6 +33,7 @@ const _readInPart = {
   'Error',
   'GoogleImportReport',
   'GoogleLists',
+  'ServiceTasks',
   'ZoneList',
 };
 

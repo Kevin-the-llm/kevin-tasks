@@ -601,9 +601,105 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/service/tasks:
+    get:
+      summary: A person's open tasks with a date, for Kevin's other services.
+      description: >
+        Not for apps. The caller proves itself with the secret that Kevin's services
+        share, and names the person. Somebody who never used the app has no tasks,
+        and gets no account by this call. 404 means that these calls are turned off.
+
+
+        Send from and to, or late alone.
+      security: [{kevinService: []}]
+      parameters:
+        - $ref: "#/components/parameters/UserEmail"
+        - {name: from, in: query, schema: {type: string, format: date}}
+        - {name: to, in: query, description: "At most 62 days after from.", schema: {type: string, format: date}}
+        - name: late
+          in: query
+          description: The tasks with a date before today, where the person is.
+          schema: {type: string, enum: ["true"]}
+      responses:
+        "200":
+          description: The tasks, the earliest first. On each day, those without a time come first.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ServiceTasks"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/Missing"}
+    post:
+      summary: Make a task on top of the person's default list.
+      description: >
+        Here the Idempotency-Key is not optional. Somebody who never used the app is
+        answered 404, here and in the calls below.
+      security: [{kevinService: []}]
+      parameters:
+        - $ref: "#/components/parameters/UserEmail"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewServiceTask"}
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Task"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "409": {$ref: "#/components/responses/Refused"}
+
+  /v1/service/tasks/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    delete:
+      summary: Delete a task, to undo making it.
+      security: [{kevinService: []}]
+      parameters:
+        - $ref: "#/components/parameters/UserEmail"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Deleted.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/Missing"}
+
+  /v1/service/tasks/{id}/complete:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Finish a task, as the app does.
+      security: [{kevinService: []}]
+      parameters:
+        - $ref: "#/components/parameters/UserEmail"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/OnDate"}
+      responses:
+        "200":
+          description: Every task that changed.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Tasks"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/Missing"}
+
 components:
   securitySchemes:
     kevinLogin: {type: http, scheme: bearer}
+    kevinService: {type: apiKey, in: header, name: X-MCP-Secret}
 
   parameters:
     IdempotencyKey:
@@ -614,6 +710,12 @@ components:
         only with the same write.
       schema: {type: string, minLength: 1, maxLength: 100}
       example: 3f0c6a52-8a0e-4a86-9a3b-0c9d1d0d6c11
+    UserEmail:
+      name: X-User-Email
+      in: header
+      required: true
+      description: The person's whole address.
+      schema: {type: string}
     Id:
       name: id
       in: path
@@ -914,6 +1016,34 @@ components:
         tasks:
           type: array
           items: {$ref: "#/components/schemas/Task"}
+
+    ServiceTasks:
+      type: object
+      required: [tasks]
+      properties:
+        tasks:
+          type: array
+          items: {$ref: "#/components/schemas/ServiceTask"}
+
+    ServiceTask:
+      type: object
+      required: [id, title, list_title, date, time, deadline]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        list_title: {type: string}
+        date: {$ref: "#/components/schemas/Day"}
+        time: {$ref: "#/components/schemas/ClockTime"}
+        deadline: {$ref: "#/components/schemas/Day"}
+
+    NewServiceTask:
+      type: object
+      required: [title]
+      properties:
+        title: {$ref: "#/components/schemas/TaskTitle"}
+        notes: {$ref: "#/components/schemas/TaskNotes"}
+        date: {$ref: "#/components/schemas/Day"}
+        time: {$ref: "#/components/schemas/ClockTime"}
 
     Completed:
       type: object
