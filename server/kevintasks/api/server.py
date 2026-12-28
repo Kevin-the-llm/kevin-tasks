@@ -21,6 +21,9 @@ from ..store.debug_reports import DebugReportStore
 from ..store.lists import ListStore
 from ..store.people import PeopleStore
 from ..store.problems import NotFound, Refused
+from ..store.task_finishing import TaskFinisher
+from ..store.task_moves import TaskMover
+from ..store.tasks import TaskStore
 from . import debug_calls, validate
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import PATHS_WITHOUT_LOGIN, ROUTES
@@ -53,6 +56,9 @@ class Services:
     database: Database
     people: PeopleStore
     lists: ListStore
+    tasks: TaskStore
+    task_mover: TaskMover
+    task_finisher: TaskFinisher
     changes: ChangeStore
     answers: AnswerStore
     debug_reports: DebugReportStore

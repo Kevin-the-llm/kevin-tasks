@@ -18,6 +18,9 @@ from .store.database import Database
 from .store.debug_reports import DebugReportStore
 from .store.lists import ListStore
 from .store.people import PeopleStore
+from .store.task_finishing import TaskFinisher
+from .store.task_moves import TaskMover
+from .store.tasks import TaskStore
 from .times import known_time_zones
 
 DEFAULT_DATABASE = "/data/kevintasks.db"
@@ -54,11 +57,16 @@ def make_services(environment):
     keyring = Keyring.from_environment(environment)
     database = Database(environment.get("KEVINTASKS_DB", DEFAULT_DATABASE), keyring)
     changes = ChangeStore(database)
+    lists = ListStore(database, changes)
+    tasks = TaskStore(database, changes, lists)
     return Services(
         auth=auth,
         database=database,
         people=PeopleStore(database, changes, time_zone),
-        lists=ListStore(database, changes),
+        lists=lists,
+        tasks=tasks,
+        task_mover=TaskMover(tasks),
+        task_finisher=TaskFinisher(tasks),
         changes=changes,
         answers=AnswerStore(database),
         debug_reports=DebugReportStore(find_debug_folder(environment)),
@@ -75,7 +83,7 @@ def main():
         services, host, int(os.environ.get("KEVINTASKS_METRICS_PORT", "9100")))
     threading.Thread(target=metrics_server.serve_forever, daemon=True).start()
 
-    housekeeping = Housekeeping(services.changes, services.answers)
+    housekeeping = Housekeeping(services.tasks, services.changes, services.answers)
     housekeeping.start()
 
     def stop(_signal_number, _frame):

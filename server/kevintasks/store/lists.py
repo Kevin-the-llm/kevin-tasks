@@ -3,7 +3,7 @@
 import uuid
 
 from ..models import TaskList
-from .positions import position_after, spread_out
+from .positions import place_after, position_after, spread_out
 from .problems import NotFound, Refused
 
 FIRST_TITLE = "My Tasks"
@@ -85,12 +85,12 @@ class ListStore:
         with self.database.transaction():
             self.get(user_id, list_id)
             others = [other for other in self.everything(user_id) if other.id != list_id]
-            position = _find_position(others, previous_id)
+            position = place_after(others, previous_id)
             if position is None:
                 for other_id, new_position in spread_out([other.id for other in others]).items():
                     self._set_position(user_id, other_id, new_position)
                 others = [other for other in self.everything(user_id) if other.id != list_id]
-                position = _find_position(others, previous_id)
+                position = place_after(others, previous_id)
             self._set_position(user_id, list_id, position)
             return self.get(user_id, list_id)
 
@@ -121,21 +121,6 @@ class ListStore:
             sort=row["sort"],
             is_default=bool(row["is_default"]),
             revision=row["revision"])
-
-
-def _find_position(others, previous_id):
-    """Returns the position right after previous_id, or None without room for it."""
-    previous_position = None
-    following = others
-    if previous_id is not None:
-        ids = [other.id for other in others]
-        if previous_id not in ids:
-            raise NotFound()
-        index = ids.index(previous_id)
-        previous_position = others[index].position
-        following = others[index + 1:]
-    following_position = following[0].position if following else None
-    return position_after(previous_position, following_position)
 
 
 def _data_place(list_id):

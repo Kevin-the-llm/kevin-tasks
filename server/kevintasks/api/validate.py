@@ -1,14 +1,21 @@
 """Checks what the app sends. Every error message is safe to show."""
 
 import datetime
+import urllib.parse
 import uuid
 
-from ..times import known_time_zones
+from ..times import DAY_FORMAT, known_time_zones
 from .errors import bad_request
 
 LONGEST_KEY = 100
 MOST_LOG_LINES = 1000
 LONGEST_LOG_LINE = 500
+
+MOST_LINKS = 20
+
+# Days sort as text only while every year has four digits.
+FIRST_YEAR = 1900
+LAST_YEAR = 2200
 
 LIST_SORTS = ("mine", "date", "deadline", "starred", "title")
 
@@ -77,11 +84,27 @@ def app_made_id(name, value):
     return value
 
 
-def optional_id(name, value):
-    """The field must be a UUID or null."""
-    if value is None:
-        return None
-    return app_made_id(name, value)
+def day(name, value):
+    """The field must be a day like 2027-01-04."""
+    try:
+        parsed = datetime.datetime.strptime(value, DAY_FORMAT)
+    except (TypeError, ValueError):
+        raise bad_request(f"{name} must be a day like 2027-01-04") from None
+    # strptime() also takes 2027-1-4, which would sort wrongly.
+    if parsed.strftime(DAY_FORMAT) != value:
+        raise bad_request(f"{name} must be a day like 2027-01-04")
+    if not FIRST_YEAR <= parsed.year <= LAST_YEAR:
+        raise bad_request(f"{name} must be between {FIRST_YEAR} and {LAST_YEAR}")
+    return value
+
+
+def or_null(check):
+    """Makes a check that also takes null."""
+    def check_or_null(name, value):
+        if value is None:
+            return None
+        return check(name, value)
+    return check_or_null
 
 
 def clock_time(name, value):
@@ -140,8 +163,100 @@ def list_change(body):
 
 def list_move(body):
     """Returns the id of the list that comes right before, or None."""
-    checks = {"previous_id": optional_id}
+    checks = {"previous_id": or_null(app_made_id)}
     return checked_fields(body, checks, required=checks)["previous_id"]
+
+
+def web_address(name, value):
+    """The field must be an http or https address."""
+    problem = bad_request(f"{name} must be an http or https address")
+    try:
+        address = urllib.parse.urlsplit(text_up_to(2048)(name, value))
+    except ValueError:
+        raise problem from None
+    if address.scheme not in ("http", "https") or not address.netloc:
+        raise problem
+    return value
+
+
+LINK_CHECKS = {"url": web_address, "title": text_up_to(1024)}
+
+
+def links(name, value):
+    """The field must be a list of links."""
+    if not isinstance(value, list) or len(value) > MOST_LINKS:
+        raise bad_request(f"{name} must be a list of at most {MOST_LINKS} links")
+    return tuple(checked_fields(link, LINK_CHECKS, required=LINK_CHECKS) for link in value)
+
+
+def repeat_rule(name, value):
+    """The field must be null until tasks can repeat."""
+    if value is not None:
+        raise bad_request(f"{name} can't be set yet")
+    return None
+
+
+TASK_CHECKS = {
+    "title": text_up_to(1024),
+    "notes": text_up_to(8192),
+    "links": links,
+    "date": or_null(day),
+    "time": or_null(clock_time),
+    "deadline": or_null(day),
+    "rrule": repeat_rule,
+    "starred": switch,
+}
+
+
+def new_task(body):
+    """Returns the fields of the Task to make, with starred as is_starred."""
+    checks = {
+        "id": app_made_id,
+        "list_id": app_made_id,
+        "parent_id": or_null(app_made_id),
+        **TASK_CHECKS,
+    }
+    return _rename_starred(checked_fields(body, checks, required=("id", "list_id", "title")))
+
+
+def task_change(body):
+    """Returns the fields of a task to change, with starred as is_starred."""
+    return _rename_starred(checked_fields(body, TASK_CHECKS))
+
+
+def _rename_starred(fields):
+    """Returns the fields with the name that the store uses for a star."""
+    if "starred" in fields:
+        fields["is_starred"] = fields.pop("starred")
+    return fields
+
+
+def task_move(body):
+    """Returns the list_id, parent_id and previous_id of a task's new place."""
+    checks = {
+        "list_id": app_made_id,
+        "parent_id": or_null(app_made_id),
+        "previous_id": or_null(app_made_id),
+    }
+    return checked_fields(body, checks, required=checks)
+
+
+def on_date(body):
+    """Returns the date that the app showed when the person finished a task."""
+    checks = {"date": or_null(day)}
+    return checked_fields(body, checks, required=checks)["date"]
+
+
+def completed_query(query):
+    """Returns (list id, where the page starts). The second is (completed_at, id), or
+    None for the first page."""
+    list_id = app_made_id("list_id", _one_value(query, "list_id"))
+    if "before" not in query:
+        return list_id, None
+    completed_at, _dot, task_id = _one_value(query, "before").partition(".")
+    if not is_seq(completed_at):
+        raise bad_request("before is not valid")
+    return list_id, (int(completed_at), app_made_id("before", task_id))
 
 
 def new_debug_report(body):
@@ -171,3 +286,16 @@ def idempotency_key(header):
     if not 1 <= len(header) <= LONGEST_KEY:
         raise bad_request(f"Idempotency-Key must have 1 to {LONGEST_KEY} characters")
     return header
+
+
+def is_seq(text):
+    """Returns whether text is a whole number that SQLite can hold."""
+    return text.isascii() and text.isdecimal() and len(text) <= 18
+
+
+def _one_value(query, name):
+    """Returns the only value a query gives for a name."""
+    values = query.get(name, [])
+    if len(values) != 1:
+        raise bad_request(f"send {name} once")
+    return values[0]

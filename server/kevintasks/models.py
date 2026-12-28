@@ -30,3 +30,31 @@ class TaskList:
     sort: str
     is_default: bool
     revision: int
+
+
+@dataclasses.dataclass(frozen=True)
+class Task:
+    """A task as the store has it. Moments are in seconds.
+
+    The API has all but the last fields: see api/task_calls.py."""
+
+    id: str
+    list_id: str
+    parent_id: str | None = None
+    position: int = 0
+    title: str = ""
+    notes: str = ""
+    links: tuple = ()
+    date: str | None = None
+    time: str | None = None
+    deadline: str | None = None
+    rrule: str | None = None
+    starred_at: int | None = None
+    completed_at: int | None = None
+    revision: int = 1
+
+    # Only in the store.
+    deleted_at: int | None = None
+    repeat_start: str | None = None
+    series_id: str | None = None
+    series_next_date: str | None = None

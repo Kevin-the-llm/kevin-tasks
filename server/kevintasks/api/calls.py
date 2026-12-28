@@ -6,7 +6,7 @@ A call function takes the request and returns (status, JSON body).
 import dataclasses
 
 from ..times import known_time_zones
-from . import debug_calls, list_calls, validate
+from . import debug_calls, list_calls, task_calls, validate
 from .connection import describe_connection
 
 
@@ -60,4 +60,5 @@ ROUTES = [
     ("GET", "/v1/zones", get_zones),
     *debug_calls.ROUTES,
     *list_calls.ROUTES,
+    *task_calls.ROUTES,
 ]

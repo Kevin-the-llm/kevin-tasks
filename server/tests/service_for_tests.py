@@ -18,6 +18,9 @@ from kevintasks.store.database import Database
 from kevintasks.store.debug_reports import DebugReportStore
 from kevintasks.store.lists import ListStore
 from kevintasks.store.people import PeopleStore
+from kevintasks.store.task_finishing import TaskFinisher
+from kevintasks.store.task_moves import TaskMover
+from kevintasks.store.tasks import TaskStore
 
 STORE_KEY = bytes(range(32))
 ALEX = Person(user_id_for("alex@example.com"), "Alex")
@@ -40,7 +43,7 @@ class FakeAuth:
 def run_housekeeping(service):
     """Does what the service does by itself once a day."""
     services = service.services
-    Housekeeping(services.changes, services.answers).run_once()
+    Housekeeping(services.tasks, services.changes, services.answers).run_once()
 
 
 def make_database():
@@ -55,13 +58,18 @@ class ServiceForTests:
         self.auth = FakeAuth()
         self.database = make_database()
         changes = ChangeStore(self.database)
+        lists = ListStore(self.database, changes)
+        tasks = TaskStore(self.database, changes, lists)
         debug_folder = tempfile.TemporaryDirectory()
         test_case.addCleanup(debug_folder.cleanup)
         self.services = Services(
             auth=self.auth,
             database=self.database,
             people=PeopleStore(self.database, changes, "Europe/Paris"),
-            lists=ListStore(self.database, changes),
+            lists=lists,
+            tasks=tasks,
+            task_mover=TaskMover(tasks),
+            task_finisher=TaskFinisher(tasks),
             changes=changes,
             answers=AnswerStore(self.database),
             debug_reports=DebugReportStore(debug_folder.name),
