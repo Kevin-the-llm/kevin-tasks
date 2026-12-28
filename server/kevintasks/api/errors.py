@@ -55,6 +55,18 @@ def google_sign_in():
     return ApiError(400, "Google asks you to sign in again.", code="google_sign_in")
 
 
+def habitica_refused():
+    """Habitica doesn't know the login. The person's Kevin login is fine."""
+    return ApiError(
+        400, "Habitica does not know this user ID and token.", code="habitica_refused")
+
+
+def habitica_down():
+    """Habitica doesn't answer, and everything else still works."""
+    return ApiError(
+        502, "Habitica can't be reached right now. Try again in a minute.", code="habitica_down")
+
+
 def google_down():
     """Google doesn't answer, and everything else still works."""
     return ApiError(502, "Google can't be reached right now. Try again in a minute.", code="google_down")

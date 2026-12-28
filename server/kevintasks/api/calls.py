@@ -9,6 +9,7 @@ from ..times import known_time_zones
 from . import (
     debug_calls,
     google_calls,
+    habitica_calls,
     list_calls,
     service_calls,
     sync_calls,
@@ -71,5 +72,6 @@ ROUTES = [
     *task_calls.ROUTES,
     *sync_calls.ROUTES,
     *google_calls.ROUTES,
+    *habitica_calls.ROUTES,
     *service_calls.ROUTES,
 ]

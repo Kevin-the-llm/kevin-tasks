@@ -19,6 +19,7 @@ from kevintasks.store.crypto import Keyring
 from kevintasks.store.database import Database
 from kevintasks.store.debug_reports import DebugReportStore
 from kevintasks.store.google_import import GoogleImporter
+from kevintasks.store.habitica_accounts import HabiticaAccountStore
 from kevintasks.store.lists import ListStore
 from kevintasks.store.people import PeopleStore
 from kevintasks.store.task_finishing import TaskFinisher
@@ -92,6 +93,7 @@ class ServiceForTests:
             task_finisher=TaskFinisher(tasks, people),
             google=GoogleTasksClient(refuse_to_open),
             google_importer=GoogleImporter(self.database, lists, tasks),
+            habitica_accounts=HabiticaAccountStore(self.database, changes),
             changes=changes,
             answers=AnswerStore(self.database),
             debug_reports=DebugReportStore(debug_folder.name),

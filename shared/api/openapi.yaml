@@ -592,9 +592,12 @@ paths:
     put:
       summary: Connect an account at Habitica. The tasks of both sides then go to the other.
       description: >
-        The API token is kept sealed. It is never in an answer or a log.
-      parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
+        The API token is kept sealed. It is never in an answer or a log. The list for
+        new tasks is put in Habitica if it isn't yet. With the account that is there
+        already, this only changes the token and that list.
+
+
+        This call has no Idempotency-Key, because it can be sent again anyway.
       requestBody:
         required: true
         content:
@@ -612,7 +615,7 @@ paths:
         "502": {$ref: "#/components/responses/HabiticaDown"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
     patch:
-      summary: Let new tasks from Habitica go to another list.
+      summary: Let new tasks from Habitica go to another list, which is put in Habitica too.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:

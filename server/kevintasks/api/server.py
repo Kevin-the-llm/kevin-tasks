@@ -13,6 +13,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from ..google.client import GoogleTasksClient
+from ..habitica.client import HabiticaClient
 from ..logjson import hide_id, log
 from ..metrics import Registry
 from ..store.answers import AnswerStore
@@ -20,13 +21,14 @@ from ..store.changes import ChangeStore
 from ..store.database import Database
 from ..store.debug_reports import DebugReportStore
 from ..store.google_import import GoogleImporter
+from ..store.habitica_accounts import HabiticaAccountStore
 from ..store.lists import ListStore
 from ..store.people import PeopleStore
 from ..store.problems import NotFound, Refused
 from ..store.task_finishing import TaskFinisher
 from ..store.task_moves import TaskMover
 from ..store.tasks import TaskStore
-from . import debug_calls, google_calls, service_calls, validate
+from . import debug_calls, google_calls, habitica_calls, service_calls, validate
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import PATHS_WITHOUT_LOGIN, ROUTES
 from .connection import is_post_quantum
@@ -43,11 +45,14 @@ from .sync_calls import LIVE_PATH, LiveConnections
 
 MAX_JSON_BYTES = 2 * 1024 * 1024
 
-# The calls that ignore an Idempotency-Key. Their answers are not kept.
+# The calls that ignore an Idempotency-Key. Their answers are not kept, and they don't
+# hold the store's lock while they wait for somebody else's server.
 CALLS_WITHOUT_KEY = (
     debug_calls.post_debug_report,
     google_calls.post_google_lists,
     google_calls.post_google_import,
+    habitica_calls.post_habitica_check,
+    habitica_calls.put_habitica,
 )
 
 MAX_CONNECTIONS = 200
@@ -71,11 +76,14 @@ class Services:
     task_finisher: TaskFinisher
     google: GoogleTasksClient
     google_importer: GoogleImporter
+    habitica_accounts: HabiticaAccountStore
     changes: ChangeStore
     answers: AnswerStore
     debug_reports: DebugReportStore
     metrics: Registry
     vpn_networks: list
+    # None turns Habitica off.
+    habitica_client: HabiticaClient | None = None
     # What Kevin's other services prove themselves with. None turns their calls off.
     service_secret: str | None = None
     live_connections: LiveConnections = dataclasses.field(default_factory=LiveConnections)

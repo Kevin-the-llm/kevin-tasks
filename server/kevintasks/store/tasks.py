@@ -84,6 +84,15 @@ class TaskStore:
             "ORDER BY date, time IS NOT NULL, time, position, id", (user_id, day))
         return [self._read(row) for row in rows]
 
+    def list_open_for_habitica(self, user_id):
+        """Returns the open tasks that belong in Habitica, without subtasks."""
+        rows = self.database.rows(
+            "SELECT tasks.* FROM tasks JOIN lists ON lists.id = tasks.list_id "
+            "WHERE tasks.owner_id = ? AND lists.is_in_habitica = 1 AND tasks.parent_id IS NULL "
+            "AND tasks.completed_at IS NULL AND tasks.deleted_at IS NULL "
+            "ORDER BY lists.position, tasks.position, tasks.id", (user_id,))
+        return [self._read(row) for row in rows]
+
     def list_group(self, list_id, parent_id):
         """Returns the tasks with the same list and parent, in their order."""
         rows = self.database.rows(
