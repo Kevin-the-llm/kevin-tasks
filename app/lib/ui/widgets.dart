@@ -56,17 +56,18 @@ class PaperCard extends StatelessWidget {
 
 /// A title for screen readers too.
 class Heading extends StatelessWidget {
-  const Heading(this.words, {super.key, this.size = 17});
+  const Heading(this.words, {super.key, this.size = 17, this.colour});
 
   final String words;
   final double size;
+  final Color? colour;
 
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
     child: Text(
       words,
-      style: TextStyle(fontSize: size, fontWeight: FontWeight.w800),
+      style: TextStyle(fontSize: size, fontWeight: FontWeight.w800, color: colour),
     ),
   );
 }

@@ -7,6 +7,8 @@ import 'day_words.dart';
 import 'focus_ring.dart';
 import 'look.dart';
 import 'task_details.dart';
+import 'task_drag.dart';
+import 'task_menu.dart';
 import 'widgets.dart';
 
 /// Finishes a task, and offers to undo that.
@@ -23,13 +25,26 @@ void deleteWithUndo(BuildContext context, TasksData data, Task task) {
 
 /// An open task: a tick box, what it says, and a star.
 class TaskRow extends StatefulWidget {
-  const TaskRow({super.key, required this.data, required this.task, this.isIndented = false});
+  const TaskRow({
+    super.key,
+    required this.data,
+    required this.task,
+    this.isIndented = false,
+    this.isInOwnOrder = false,
+    this.isUnderItsDay = false,
+  });
 
   final TasksData data;
   final Task task;
 
   /// True under its parent.
   final bool isIndented;
+
+  /// True in a list with the order of the person. Only there it can be dragged.
+  final bool isInOwnOrder;
+
+  /// True below a heading with its date.
+  final bool isUnderItsDay;
 
   @override
   State<TaskRow> createState() => _TaskRowState();
@@ -45,6 +60,16 @@ class _TaskRowState extends State<TaskRow> {
 
   @override
   Widget build(BuildContext context) {
+    final row = _buildRow(context);
+    if (!widget.isInOwnOrder) return row;
+    return TaskDropTarget(
+      data: data,
+      task: task,
+      child: DraggableTask(task: task, onHeldStill: _openMenu, child: row),
+    );
+  }
+
+  Widget _buildRow(BuildContext context) {
     final isMovingOn = data.isMovingOn(task);
     return Padding(
       padding: EdgeInsets.only(left: widget.isIndented ? 32 : 0),
@@ -73,13 +98,12 @@ class _TaskRowState extends State<TaskRow> {
   /// The words open the task. A long press or a right click opens its menu.
   Widget _buildWords(BuildContext context) => MenuAnchor(
     controller: _menu,
-    menuChildren: [
-      MenuItemButton(
-        leadingIcon: const Icon(Icons.delete_outline),
-        onPressed: () => deleteWithUndo(context, data, task),
-        child: const Text('Delete'),
-      ),
-    ],
+    menuChildren: buildTaskMenu(
+      data,
+      task,
+      isInOwnOrder: widget.isInOwnOrder,
+      onDelete: () => deleteWithUndo(context, data, task),
+    ),
     child: FocusRing(
       radius: 8,
       child: CallbackShortcuts(
@@ -87,12 +111,18 @@ class _TaskRowState extends State<TaskRow> {
           const SingleActivator(LogicalKeyboardKey.contextMenu): _openMenu,
           const SingleActivator(LogicalKeyboardKey.f10, shift: true): _openMenu,
         },
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => openTask(context, data, task),
-          onLongPress: _openMenu,
-          onSecondaryTapUp: (details) => _openMenu(details.localPosition),
-          child: TaskWords(data: data, task: task),
+        child: MergeSemantics(
+          child: Semantics(
+            onLongPress: _openMenu,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => openTask(context, data, task),
+              // Where a long press starts to drag, the drag opens the menu.
+              onLongPress: widget.isInOwnOrder && !dragsAtOnce ? null : _openMenu,
+              onSecondaryTapUp: (details) => _openMenu(details.localPosition),
+              child: TaskWords(data: data, task: task, isUnderItsDay: widget.isUnderItsDay),
+            ),
+          ),
         ),
       ),
     ),
@@ -101,10 +131,11 @@ class _TaskRowState extends State<TaskRow> {
 
 /// The title of a task, a line of its details, and when it is.
 class TaskWords extends StatelessWidget {
-  const TaskWords({super.key, required this.data, required this.task});
+  const TaskWords({super.key, required this.data, required this.task, this.isUnderItsDay = false});
 
   final TasksData data;
   final Task task;
+  final bool isUnderItsDay;
 
   @override
   Widget build(BuildContext context) {
@@ -137,14 +168,15 @@ class TaskWords extends StatelessWidget {
   }
 
   List<Widget> _buildChips(BuildContext context) {
-    final date = task.date, time = task.time, deadline = task.deadline;
-    final today = data.today;
+    final deadline = task.deadline, today = data.today;
+    final dateWords = _writeDate(context);
     return [
-      if (date != null)
+      if (dateWords.isNotEmpty || task.isRepeating)
         _Chip(
           icon: task.isRepeating ? Icons.repeat : null,
-          words: [nearDay(date, today), if (time != null) clockWords(context, time)].join(', '),
-          isLate: date.isBefore(today),
+          label: task.isRepeating ? 'Repeats' : null,
+          words: dateWords,
+          isLate: task.date!.isBefore(today),
         ),
       if (deadline != null)
         _Chip(
@@ -154,6 +186,15 @@ class TaskWords extends StatelessWidget {
           isLate: deadline.isBefore(today),
         ),
     ];
+  }
+
+  /// The date and the time, or only the time below a heading with the date.
+  String _writeDate(BuildContext context) {
+    final date = task.date, time = task.time;
+    return [
+      if (date != null && !isUnderItsDay) nearDay(date, data.today),
+      if (time != null) clockWords(context, time),
+    ].join(', ');
   }
 }
 
@@ -185,12 +226,13 @@ class _Chip extends StatelessWidget {
         spacing: 5,
         children: [
           if (icon != null) Icon(icon, size: 14, color: colour, semanticLabel: label),
-          Flexible(
-            child: Text(
-              isLate ? '$words, late' : words,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colour),
+          if (words.isNotEmpty)
+            Flexible(
+              child: Text(
+                isLate ? '$words, late' : words,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colour),
+              ),
             ),
-          ),
         ],
       ),
     );

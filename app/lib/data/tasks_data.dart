@@ -9,6 +9,7 @@ import 'models.dart';
 import 'outbox.dart';
 import 'pending_change.dart';
 import 'task_book.dart';
+import 'task_order.dart';
 import 'tasks_api.dart';
 
 /// Takes back what a person just did.
@@ -96,7 +97,7 @@ class TasksData extends ChangeNotifier {
     return lists.firstOrNull;
   }
 
-  /// The open tasks of a list without a parent, in their order.
+  /// The open tasks of a list without a parent, in the order of the person.
   List<Task> openTasks(String listId) => _openGroup(listId, null);
 
   List<Task> openSubtasks(Task task) => _openGroup(task.listId, task.id);
@@ -111,16 +112,10 @@ class TasksData extends ChangeNotifier {
   int countAll(String listId) => _book.tasks.where((task) => task.listId == listId).length;
 
   /// The open tasks with a star, the newest star first.
-  List<Task> get starredTasks {
-    final starred = [
-      for (final task in _book.tasks)
-        if (task.isStarred && !task.isCompleted) task,
-    ];
-    return starred..sort((one, other) {
-      final byStar = other.starredAt!.compareTo(one.starredAt!);
-      return byStar != 0 ? byStar : comparePositions(one, other);
-    });
-  }
+  List<Task> get starredTasks => sortTasks([
+    for (final task in _book.tasks)
+      if (task.isStarred && !task.isCompleted) task,
+  ], ListSort.starred);
 
   /// The finished tasks of a list that the app has, the last one first.
   List<Task> completedTasks(String listId) {
@@ -204,6 +199,9 @@ class TasksData extends ChangeNotifier {
 
   void renameList(TaskList list, String title) =>
       _change(PendingKind.changeList, list.id, {'title': title});
+
+  void sortList(TaskList list, ListSort sort) =>
+      _change(PendingKind.changeList, list.id, {'sort': sort.name});
 
   void deleteList(TaskList list) => _change(PendingKind.deleteList, list.id);
 
