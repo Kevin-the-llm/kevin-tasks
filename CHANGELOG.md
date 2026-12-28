@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.9.0...v0.9.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* say on the sign-in screen when your Kevin server doesn't have Kevin Tasks yet ([#36](https://github.com/Kevin-the-llm/kevin-tasks/issues/36)) ([78aa734](https://github.com/Kevin-the-llm/kevin-tasks/commit/78aa734c9d9b796e6d08b131ebaf9eeb3bd99675))
+
 ## [0.9.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.8.0...v0.9.0) (2026-12-28)
 
 
