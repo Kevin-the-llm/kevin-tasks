@@ -1,0 +1,17 @@
+{
+  "reports": [
+    {
+      "id": "dr_5f0c6a528a0e4a86",
+      "received_at": "2026-12-25T17:40:12Z",
+      "reason": "crash",
+      "app_version": "1.0.0",
+      "platform": "android 15",
+      "note": "It closed when I opened a task.",
+      "lines": [
+        "2026-12-25T17:39:58Z started version=1.0.0",
+        "2026-12-25T17:40:01Z crash where=dart kind=StateError",
+        "2026-12-25T17:40:01Z   #0 TaskDetails.build (package:kevintasks/ui/task_details.dart:171:7)"
+      ]
+    }
+  ]
+}

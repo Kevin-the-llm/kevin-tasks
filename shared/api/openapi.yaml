@@ -1,0 +1,923 @@
+# The app's door to the Kevin Tasks service (home network and VPN only).
+# The app and the service are both built against this file.
+# Change it first, in its own small PR, then the code.
+openapi: 3.0.3
+info:
+  title: Kevin Tasks API
+  version: "0.1.0"
+  description: >
+    What a PERSON can see and do with their tasks. Every call except /v1/health
+    carries the person's Kevin login (Authorization: Bearer <chat token>); the
+    service asks LibreChat (GET /api/user) whose login it is. A missing, expired
+    or unknown login gets 401.
+
+
+    A thing of somebody else is answered 404, the same as a thing that does not
+    exist or was deleted.
+
+
+    A write can bring an Idempotency-Key header. When its answer got lost, the app
+    sends the same write again with the same key. It is not done twice, and gets
+    the first answer again. Without a key each write is done.
+
+
+    A key belongs to one person and one write. The same key with another method,
+    path, query or body is a new write. Only the answer to a write that worked is
+    kept, for 7 days. After an error the write is tried again.
+
+
+    Moments are UTC, like 2027-01-04T18:00:00Z. The time of a task is a clock time
+    wherever the person is.
+servers:
+  - url: https://tasks.example.com
+security:
+  - kevinLogin: []
+
+paths:
+  /v1/health:
+    get:
+      summary: Liveness. No login, no details.
+      security: []
+      responses:
+        "200":
+          description: Up.
+          content:
+            application/json:
+              schema: {type: object, required: [ok], properties: {ok: {type: boolean}}}
+
+  /v1/me:
+    get:
+      summary: Who is signed in.
+      responses:
+        "200":
+          description: The person.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Me"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/connection:
+    get:
+      summary: How this request reached home, for the "Secure" row.
+      description: >
+        tls_group is the key exchange the ingress negotiated with this client
+        (passed in by the ingress as a header). post_quantum is true for a hybrid
+        ML-KEM group such as X25519MLKEM768.
+      responses:
+        "200":
+          description: The connection.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Connection"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/settings:
+    get:
+      summary: The person's settings.
+      responses:
+        "200":
+          description: Settings.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Settings"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    put:
+      summary: Change the person's settings.
+      description: >
+        A field that is left out keeps its saved value, so an older app never
+        resets a setting it does not know. An unknown field is ignored.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SettingsChange"}
+      responses:
+        "200":
+          description: Saved. All of the settings, as they are now.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Settings"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/zones:
+    get:
+      summary: The names of all time zones, for the settings.
+      responses:
+        "200":
+          description: The names, in order.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ZoneList"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/sync:
+    get:
+      summary: What changed since the app last asked.
+      description: >
+        Without a cursor, or when the answer says reset, the app starts its copy
+        again: tasks then holds every open task, and those finished in the last 90
+        days. The first call makes the person's first list.
+
+
+        Settings and lists come in full every time. The answer to a write has no
+        cursor, so the app also gets its own changes here.
+      parameters:
+        - name: cursor
+          in: query
+          description: The cursor of the last answer.
+          schema: {type: string}
+      responses:
+        "200":
+          description: What is new.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Changes"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/live:
+    get:
+      summary: A connection that stays open and says when something changed.
+      description: >
+        Server-sent events. There is one kind, changed. It holds no words, only
+        an id, and means "call /v1/sync". A comment every 25 seconds shows that
+        the connection still works.
+
+
+        The stream needs the login header too, so a web page reads it with fetch
+        and not with EventSource. The app remembers the last id and sends it as
+        Last-Event-ID when it connects again. If something changed since, the
+        first event comes at once.
+
+
+        The stream ends when the login does. The next try then gets a 401.
+      parameters:
+        - {name: Last-Event-ID, in: header, schema: {type: string}}
+      responses:
+        "200":
+          description: The stream.
+          content:
+            text/event-stream:
+              schema: {type: string}
+              example: "id: 4182\nevent: changed\ndata: {}\n\n"
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/lists:
+    post:
+      summary: Make a list. It is last.
+      description: >
+        The app makes the id, so that a list can be made without a connection. An
+        id that somebody else uses is answered 404.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewList"}
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/List"}
+        "200":
+          description: There was a list with this id already. This is it, unchanged.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/List"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "409": {$ref: "#/components/responses/Refused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/lists/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      summary: Rename a list, or sort it another way.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ListChange"}
+      responses:
+        "200":
+          description: The list as it is now.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/List"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    delete:
+      summary: Delete a list and its tasks.
+      description: >
+        The default list can't be deleted: 409 with the code default_list.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Deleted.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "409": {$ref: "#/components/responses/Refused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/lists/{id}/move:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Move a list to another place.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ListMove"}
+      responses:
+        "200":
+          description: The list as it is now.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/List"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/lists/{id}/clear-completed:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Delete all finished tasks of a list.
+      description: >
+        A finished subtask of an open task goes too. They can be restored for 30
+        days.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Deleted.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Cleared"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/tasks:
+    post:
+      summary: Make a task. It is on top of its list, or of its parent.
+      description: >
+        The app makes the id, so that a task can be made without a connection. An
+        id that somebody else uses is answered 404. A subtask has the list of its
+        parent, whatever list_id says.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewTask"}
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Task"}
+        "200":
+          description: There was a task with this id already. This is it, unchanged.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Task"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "409": {$ref: "#/components/responses/Refused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/tasks/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      summary: Change some fields of a task.
+      description: >
+        A field that is left out stays as it is. The last change to a field wins.
+        What counts is the task as it would be afterwards: taking the date away
+        from a task with a time is fine when the time goes in the same call.
+
+
+        starred true on a task that has a star already keeps the moment of the
+        star.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TaskChange"}
+      responses:
+        "200":
+          description: The task as it is now.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Task"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "409": {$ref: "#/components/responses/Refused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    delete:
+      summary: Delete a task and its subtasks.
+      description: >
+        They can be restored for 30 days.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Deleted.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/tasks/{id}/move:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Move a task to another place, list or parent.
+      description: >
+        Its subtasks come along.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TaskMove"}
+      responses:
+        "200":
+          description: The task as it is now.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Task"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "409": {$ref: "#/components/responses/Refused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/tasks/{id}/complete:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Finish a task.
+      description: >
+        Its open subtasks are finished too. Finishing a finished task changes
+        nothing.
+
+
+        A repeating task leaves a finished copy behind and moves to its next date.
+        When the rule has no more dates, the task itself is finished. When date is
+        not the date that the task has now, another device was first: nothing
+        changes, and the answer is the task as it is.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/OnDate"}
+      responses:
+        "200":
+          description: Every task that changed.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Tasks"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/tasks/{id}/skip:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Move a repeating task to its next date without finishing it.
+      description: >
+        A date that is not the one the task has now changes nothing, as in
+        complete. When the rule has no more dates, the task is finished. A task
+        that does not repeat is answered 400.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/OnDate"}
+      responses:
+        "200":
+          description: Every task that changed.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Tasks"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/tasks/{id}/reopen:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Open a finished task again.
+      description: >
+        The subtasks that were finished together with it open too. A subtask opens
+        its parent. The finished copy of a repeating task goes away, and the task
+        goes back to that date, if it is still on the next one. Otherwise the copy
+        becomes an ordinary open task.
+
+
+        A task that is not in the answer but was asked for is gone.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Every task that changed.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Tasks"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "409": {$ref: "#/components/responses/Refused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/tasks/{id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Bring back a deleted task, with the subtasks that were deleted with it.
+      description: >
+        A subtask can only come back while its parent is there. A task that is not
+        deleted is answered as it is.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Every task that changed.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Tasks"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "409": {$ref: "#/components/responses/Refused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/completed:
+    get:
+      summary: Older finished tasks, the last one first, 100 at a time.
+      parameters:
+        - {name: list_id, in: query, required: true, schema: {type: string}}
+        - name: before
+          in: query
+          description: next_before of the answer before.
+          schema: {type: string}
+      responses:
+        "200":
+          description: The tasks.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Completed"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/debug-reports:
+    post:
+      summary: Send the app's own log, to find out what went wrong.
+      description: >
+        The server keeps the report for who looks into it. The app's log has no
+        words of tasks in it. The newest 50 reports are kept, of all people
+        together. This call takes no Idempotency-Key: a report that is sent again
+        is a second report.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewDebugReport"}
+      responses:
+        "201":
+          description: The report as it is kept.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DebugReport"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    get:
+      summary: The person's own newest reports, at most 20, the newest first.
+      responses:
+        "200":
+          description: The reports.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DebugReportList"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+components:
+  securitySchemes:
+    kevinLogin: {type: http, scheme: bearer}
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: >
+        Optional. A random text that the app makes for each write, and sends again
+        only with the same write.
+      schema: {type: string, minLength: 1, maxLength: 100}
+      example: 3f0c6a52-8a0e-4a86-9a3b-0c9d1d0d6c11
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string}
+
+  responses:
+    SignIn:
+      description: Not signed in, or the login expired.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: sign in again}
+    Bad:
+      description: A field is wrong. The message names it, and is safe to show.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    Missing:
+      description: There is no such thing, it was deleted, or it is somebody else's.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: not found}
+    Refused:
+      description: >
+        The fields are right by themselves, but don't go together. The body's code
+        says why. repeats_with_subtasks: a rule on a task with subtasks, or a
+        subtask under a repeating task. repeats_with_deadline: a rule and a
+        deadline. needs_date: a time or a rule without a date. too_deep: a subtask
+        under a subtask, or a parent that would become one. default_list: deleting
+        the default list. too_many: more than 100,000 tasks, 20,000 open ones in a
+        list, or 500 lists.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: A time needs a date., code: needs_date}
+    LoginCheckDown:
+      description: >
+        The service couldn't ask LibreChat whose login this is (LibreChat is
+        down or slow). Not a sign-out: the app keeps the login and tries
+        again after Retry-After seconds. Only a 401 means sign in again.
+        The body's code is login_check_down.
+      headers:
+        Retry-After:
+          schema: {type: integer, example: 30}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: "Can't check your login right now. Try again in a minute.",
+                    code: login_check_down}
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string}
+        code: {type: string}
+
+    Done:
+      description: An empty object.
+      type: object
+
+    Me:
+      type: object
+      required: [user]
+      properties:
+        user:
+          type: object
+          required: [id, name]
+          properties:
+            id: {type: string}
+            name: {type: string}
+
+    Connection:
+      type: object
+      required: [tls_group, post_quantum, via]
+      properties:
+        tls_group: {type: string, example: X25519MLKEM768}
+        post_quantum: {type: boolean}
+        via: {type: string, enum: [vpn, home]}
+
+    Settings:
+      type: object
+      required: [time_zone, day_reminder_time, reminds_without_time]
+      properties:
+        time_zone:
+          type: string
+          description: Says which day is today when a repeating task moves on.
+          example: Europe/Paris
+        day_reminder_time:
+          type: string
+          description: When to remind of a task without a time, and of a deadline.
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          example: "09:00"
+        reminds_without_time:
+          type: boolean
+          description: Whether a task with a date and no time has a reminder at all.
+
+    SettingsChange:
+      description: Any of the fields of Settings.
+      type: object
+      properties:
+        time_zone: {type: string}
+        day_reminder_time: {type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"}
+        reminds_without_time: {type: boolean}
+
+    ZoneList:
+      type: object
+      required: [zones]
+      properties:
+        zones:
+          type: array
+          items: {type: string}
+
+    ListTitle: {type: string, minLength: 1, maxLength: 200, example: Groceries}
+
+    ListSort:
+      description: How the app sorts the list. mine is the order of position.
+      type: string
+      enum: [mine, date, deadline, starred, title]
+
+    List:
+      type: object
+      required: [id, title, position, sort, is_default, revision]
+      properties:
+        id: {type: string, format: uuid}
+        title: {$ref: "#/components/schemas/ListTitle"}
+        position: {type: integer, description: Lower comes first.}
+        sort: {$ref: "#/components/schemas/ListSort"}
+        is_default:
+          type: boolean
+          description: One list of each person is. It can't be deleted.
+        revision: {type: integer, description: Goes up with each change.}
+
+    NewList:
+      type: object
+      required: [id, title]
+      properties:
+        id: {type: string, format: uuid}
+        title: {$ref: "#/components/schemas/ListTitle"}
+
+    ListChange:
+      type: object
+      properties:
+        title: {$ref: "#/components/schemas/ListTitle"}
+        sort: {$ref: "#/components/schemas/ListSort"}
+
+    ListMove:
+      type: object
+      required: [previous_id]
+      properties:
+        previous_id:
+          type: string
+          nullable: true
+          description: The list that comes right before. Null for the first place.
+
+    TaskTitle: {type: string, maxLength: 1024, example: Water the plants}
+    TaskNotes: {type: string, maxLength: 8192}
+
+    Link:
+      type: object
+      required: [url, title]
+      properties:
+        url: {type: string, maxLength: 2048, description: "http or https only.", example: "https://example.com/plants"}
+        title: {type: string, maxLength: 1024}
+
+    Links:
+      type: array
+      maxItems: 20
+      items: {$ref: "#/components/schemas/Link"}
+
+    Day:
+      type: string
+      format: date
+      nullable: true
+      example: "2027-01-04"
+
+    ClockTime:
+      description: A time wherever the person is. It needs a date.
+      type: string
+      nullable: true
+      pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      example: "18:00"
+
+    RepeatRule:
+      description: >
+        An RRULE of FREQ (DAILY, WEEKLY, MONTHLY or YEARLY), INTERVAL, BYDAY,
+        BYMONTHDAY, COUNT and UNTIL (YYYYMMDD). It needs a date. It is counted from
+        the date that the task had when the rule was set.
+      type: string
+      nullable: true
+      maxLength: 200
+      example: "FREQ=WEEKLY;BYDAY=MO,TH"
+
+    Moment:
+      type: string
+      format: date-time
+      nullable: true
+      example: "2027-01-04T18:00:00Z"
+
+    Task:
+      type: object
+      required: [id, list_id, parent_id, position, title, notes, links, date, time, deadline, rrule,
+                 starred_at, completed_at, revision]
+      properties:
+        id: {type: string, format: uuid}
+        list_id: {type: string, format: uuid}
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The task that this is a subtask of.
+        position: {type: integer, description: Lower comes first. It counts among tasks with the same parent.}
+        title: {$ref: "#/components/schemas/TaskTitle"}
+        notes: {$ref: "#/components/schemas/TaskNotes"}
+        links: {$ref: "#/components/schemas/Links"}
+        date: {$ref: "#/components/schemas/Day"}
+        time: {$ref: "#/components/schemas/ClockTime"}
+        deadline: {$ref: "#/components/schemas/Day"}
+        rrule: {$ref: "#/components/schemas/RepeatRule"}
+        starred_at: {$ref: "#/components/schemas/Moment"}
+        completed_at: {$ref: "#/components/schemas/Moment"}
+        revision: {type: integer, description: Goes up with each change.}
+
+    NewTask:
+      type: object
+      required: [id, list_id, title]
+      properties:
+        id: {type: string, format: uuid}
+        list_id: {type: string, format: uuid}
+        parent_id: {type: string, format: uuid, nullable: true}
+        title: {$ref: "#/components/schemas/TaskTitle"}
+        notes: {$ref: "#/components/schemas/TaskNotes"}
+        links: {$ref: "#/components/schemas/Links"}
+        date: {$ref: "#/components/schemas/Day"}
+        time: {$ref: "#/components/schemas/ClockTime"}
+        deadline: {$ref: "#/components/schemas/Day"}
+        rrule: {$ref: "#/components/schemas/RepeatRule"}
+        starred: {type: boolean}
+
+    TaskChange:
+      type: object
+      properties:
+        title: {$ref: "#/components/schemas/TaskTitle"}
+        notes: {$ref: "#/components/schemas/TaskNotes"}
+        links: {$ref: "#/components/schemas/Links"}
+        date: {$ref: "#/components/schemas/Day"}
+        time: {$ref: "#/components/schemas/ClockTime"}
+        deadline: {$ref: "#/components/schemas/Day"}
+        rrule: {$ref: "#/components/schemas/RepeatRule"}
+        starred: {type: boolean}
+
+    TaskMove:
+      type: object
+      required: [list_id, parent_id, previous_id]
+      properties:
+        list_id: {type: string, format: uuid}
+        parent_id: {type: string, format: uuid, nullable: true}
+        previous_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: >
+            The task that comes right before, with the same list and parent. Null for
+            the first place.
+
+    OnDate:
+      type: object
+      required: [date]
+      properties:
+        date:
+          description: The date that the app showed, or null for a task without one.
+          type: string
+          format: date
+          nullable: true
+
+    Tasks:
+      type: object
+      required: [tasks]
+      properties:
+        tasks:
+          type: array
+          items: {$ref: "#/components/schemas/Task"}
+
+    Completed:
+      type: object
+      required: [tasks, next_before]
+      properties:
+        tasks:
+          type: array
+          items: {$ref: "#/components/schemas/Task"}
+        next_before:
+          type: string
+          nullable: true
+          description: For the next call. Null when these were the last ones.
+
+    Cleared:
+      type: object
+      required: [deleted_count]
+      properties:
+        deleted_count: {type: integer}
+
+    Changes:
+      type: object
+      required: [cursor, reset, settings, lists, list_ids, tasks, task_ids]
+      properties:
+        cursor: {type: string, description: For the next call.}
+        reset: {type: boolean, description: True when the app has to start its copy again.}
+        settings: {$ref: "#/components/schemas/Settings"}
+        lists:
+          type: array
+          description: All of the person's lists, in order.
+          items: {$ref: "#/components/schemas/List"}
+        list_ids:
+          type: array
+          description: The lists that changed. One that is not in lists was deleted.
+          items: {type: string}
+        tasks:
+          type: array
+          description: The changed tasks in full, without the deleted ones.
+          items: {$ref: "#/components/schemas/Task"}
+        task_ids:
+          type: array
+          description: The tasks that changed. One that is not in tasks was deleted.
+          items: {type: string}
+
+    NewDebugReport:
+      type: object
+      required: [reason, app_version, platform, note, lines]
+      properties:
+        reason:
+          type: string
+          enum: [manual, crash]
+          description: crash when the app asked for it after it stopped.
+        app_version: {type: string, maxLength: 40}
+        platform: {type: string, maxLength: 200, description: "Like android 15, or web."}
+        note: {type: string, maxLength: 1000, description: What the person says happened. Can be empty.}
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items: {type: string, maxLength: 500}
+
+    DebugReport:
+      allOf:
+        - $ref: "#/components/schemas/NewDebugReport"
+        - type: object
+          required: [id, received_at]
+          properties:
+            id: {type: string}
+            received_at: {type: string, format: date-time}
+
+    DebugReportList:
+      type: object
+      required: [reports]
+      properties:
+        reports:
+          type: array
+          items: {$ref: "#/components/schemas/DebugReport"}

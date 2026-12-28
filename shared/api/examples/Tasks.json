@@ -1,0 +1,36 @@
+{
+  "tasks": [
+    {
+      "id": "d4e8a1b6-2f3c-5a7d-8b9e-0c1d2e3f4a66",
+      "list_id": "b1c7a3de-0f0b-4c6e-8a55-5c1f4c1f2a22",
+      "parent_id": null,
+      "position": 1024,
+      "title": "Water the plants",
+      "notes": "",
+      "links": [],
+      "date": "2027-01-04",
+      "time": "18:00",
+      "deadline": null,
+      "rrule": null,
+      "starred_at": null,
+      "completed_at": "2027-01-04T18:05:00Z",
+      "revision": 1
+    },
+    {
+      "id": "6f0f6a0e-6a53-4a43-9f0a-0d2d6f1c1b11",
+      "list_id": "b1c7a3de-0f0b-4c6e-8a55-5c1f4c1f2a22",
+      "parent_id": null,
+      "position": 1024,
+      "title": "Water the plants",
+      "notes": "",
+      "links": [],
+      "date": "2027-01-07",
+      "time": "18:00",
+      "deadline": null,
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TH",
+      "starred_at": null,
+      "completed_at": null,
+      "revision": 4
+    }
+  ]
+}
