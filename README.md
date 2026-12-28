@@ -8,9 +8,10 @@ You sign in with your Kevin login, or try the demo without a server. On an Andro
 phone where another Kevin app is signed in, it opens signed in, and signing out signs
 out all of them ([kevin-shared-login](https://github.com/kevin-the-llm/kevin-shared-login)).
 
-**What works so far:** signing in, and the demo of an empty first screen. The server
-checks logins and keeps settings in its encrypted store. Lists, tasks, reminders and the
-import from Google come next.
+**What works so far:** signing in, and the lists with their tasks: adding, finishing,
+starring and deleting, with an undo. The server keeps them in its encrypted store and
+moves repeating tasks along. Task details, sorting, reminders and the import from Google
+come next.
 
 What it protects, and what it can't, is in [docs/threat-model.md](docs/threat-model.md).
 

@@ -8,6 +8,13 @@ import 'package:kevintasks/main.dart' as app;
 import 'package:kevintasks/ui/app.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The round button of a phone, or the row in the first list of a wide window.
+Finder get _addButton {
+  final roundButton = find.byType(FloatingActionButton);
+  if (roundButton.evaluate().isNotEmpty) return roundButton;
+  return find.text('Add a task').first;
+}
+
 /// The words on the screen, so a failed run says where it stopped.
 String _wordsOnScreen() {
   final words = <String>[];
@@ -31,22 +38,57 @@ void _report(String? reason) {
   IntegrationTestWidgetsFlutterBinding.instance.reportData = {'reason': reason};
 }
 
-/// Waits until [finder] finds something, and fails with its name if it never
-/// does. Not pumpAndSettle, which fails while a spinner turns.
-Future<void> _waitFor(WidgetTester tester, Finder finder) async {
+/// Waits until [isDone]. Fails with [reason] if that never happens. Not
+/// pumpAndSettle, which fails while a spinner turns.
+Future<void> _waitUntil(WidgetTester tester, bool Function() isDone, String reason) async {
   const timeout = Duration(seconds: 60);
   final deadline = DateTime.now().add(timeout);
   // Another error can come before the wait or right after it.
-  _report('An error around the wait for this: $finder');
-  while (finder.evaluate().isEmpty) {
+  _report('An error around this wait: $reason');
+  while (!isDone()) {
     if (DateTime.now().isAfter(deadline)) {
-      _failWith(
-        'Not on the screen after ${timeout.inSeconds} seconds: $finder. '
-        'It shows: ${_wordsOnScreen()}',
-      );
+      _failWith('$reason after ${timeout.inSeconds} seconds. It shows: ${_wordsOnScreen()}');
     }
     await tester.pump(const Duration(milliseconds: 200));
   }
+}
+
+Future<void> _waitFor(WidgetTester tester, Finder finder) =>
+    _waitUntil(tester, () => finder.evaluate().isNotEmpty, 'Not on the screen: $finder');
+
+Future<void> _waitUntilGone(WidgetTester tester, Finder finder) =>
+    _waitUntil(tester, () => finder.evaluate().isEmpty, 'Still on the screen: $finder');
+
+/// Taps [finder] once it is on the screen.
+Future<void> _tapWhenShown(WidgetTester tester, Finder finder) async {
+  // While one screen slides over another, both can have it.
+  await _waitUntil(tester, () => finder.evaluate().length == 1, 'Not there once: $finder');
+  await tester.ensureVisible(finder);
+  await tester.pump();
+  // Something else can be over it while a screen or a message slides in.
+  final reachable = finder.hitTestable();
+  await _waitUntil(tester, () => reachable.evaluate().isNotEmpty, 'Can not be tapped: $finder');
+  await tester.tap(finder);
+  // Starts what the tap does, or the next step still sees the old screen.
+  await tester.pump();
+}
+
+/// Types [text] in a field, in place of what it holds. Not enterText: in a
+/// browser the page's own field stays empty then, and empties this one again.
+Future<void> _type(WidgetTester tester, Finder field, String text) async {
+  await _tapWhenShown(tester, field);
+  await tester.pump();
+  final editable = find.descendant(of: field, matching: find.byType(EditableText));
+  tester
+      .state<EditableTextState>(editable)
+      .userUpdateTextEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ),
+        SelectionChangedCause.keyboard,
+      );
+  await tester.pump();
 }
 
 /// Starts the app and waits for the sign-in screen.
@@ -60,23 +102,47 @@ Future<void> _openDemo(WidgetTester tester) async {
   final demoButton = find.textContaining('Try the demo');
   await tester.ensureVisible(demoButton);
   await tester.tap(demoButton);
-  await _waitFor(tester, find.widgetWithText(AppBar, appTitle));
-  await _waitFor(tester, find.text('Nothing here yet.'));
+  await _waitFor(tester, find.text(appTitle));
+  await _waitFor(tester, find.text('Water the plants'));
+}
+
+/// Adds a task, and finds it in the list.
+Future<void> _addTask(WidgetTester tester, String title) async {
+  await _tapWhenShown(tester, _addButton);
+  final titleField = find.widgetWithText(TextField, 'New task in My Tasks');
+  await _type(tester, titleField, title);
+  await _tapWhenShown(tester, find.widgetWithText(FilledButton, 'Save'));
+  await _waitFor(tester, find.byTooltip('Complete $title'));
+}
+
+/// Finishes a task, and finds it among the completed ones.
+Future<void> _finishTask(WidgetTester tester, String title) async {
+  await _tapWhenShown(tester, find.byTooltip('Complete $title'));
+  await _waitFor(tester, find.text('Task completed'));
+  // The message lies over the page until it goes away.
+  await _waitUntilGone(tester, find.text('Task completed'));
+  await _tapWhenShown(tester, find.text('Completed (1)').first);
+  await _waitFor(tester, find.byTooltip('Reopen $title'));
 }
 
 /// Signs out, which goes back to the sign-in screen.
 Future<void> _signOut(WidgetTester tester) async {
-  await tester.tap(find.text('Sign out'));
+  await _tapWhenShown(tester, find.byTooltip('Settings'));
+  await _tapWhenShown(tester, find.text('Sign out'));
   await _waitFor(tester, find.widgetWithText(TextField, 'Password'));
 }
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('a person opens the app, looks at the demo and signs out', (tester) async {
+  testWidgets('a person opens the app, adds and finishes a task, and signs out', (tester) async {
     await _openApp(tester);
     await _openDemo(tester);
+    await _addTask(tester, 'Call Ana');
+    await _finishTask(tester, 'Call Ana');
     await _signOut(tester);
     _report(null);
+    // The test fails if the page still holds this at the end.
+    app.webSemantics?.dispose();
   }, timeout: const Timeout(Duration(minutes: 10)));
 }

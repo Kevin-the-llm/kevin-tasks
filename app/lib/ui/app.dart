@@ -1,7 +1,12 @@
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'home_screen.dart';
+import '../data/fake_tasks_api.dart';
+import '../data/http_tasks_api.dart';
+import '../data/tasks_api.dart';
+import '../data/tasks_data.dart';
+import 'look.dart';
+import 'tasks_screen.dart';
 
 const appTitle = 'Kevin Tasks';
 
@@ -11,28 +16,57 @@ const signInSettings = SignInSettings(appName: appTitle, serviceName: 'tasks');
 
 /// The whole app: its theme, light and dark, and its first screen.
 class KevinApp extends StatelessWidget {
-  const KevinApp({super.key, required this.signIn});
+  const KevinApp({super.key, required this.signIn, this.now = DateTime.now});
 
   final KevinSignIn signIn;
 
+  /// The clock. Tests have one that stands still.
+  final DateTime Function() now;
+
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: appTitle,
-      theme: _themeFor(Brightness.light),
-      darkTheme: _themeFor(Brightness.dark),
-      home: SignInGate(
-        signIn: signIn,
-        buildApp: (context, session) => HomeScreen(title: appTitle, signIn: signIn),
-        buildDemo: (context) => HomeScreen(title: appTitle, signIn: signIn),
-      ),
-    );
+  Widget build(BuildContext context) => MaterialApp(
+    title: appTitle,
+    theme: tasksTheme(Brightness.light),
+    darkTheme: tasksTheme(Brightness.dark),
+    home: SignInGate(
+      signIn: signIn,
+      buildApp: (context, session) => _buildFirstScreen(() => HttpTasksApi(session)),
+      buildDemo: (context) => _buildFirstScreen(() => FakeTasksApi(now: now)),
+    ),
+  );
+
+  Widget _buildFirstScreen(TasksApi Function() makeApi) => _FirstScreen(
+    makeData: () => TasksData(makeApi(), now: now),
+    onSignOut: (context) => askToSignOut(context, signIn),
+  );
+}
+
+/// Holds the data as long as somebody is signed in.
+class _FirstScreen extends StatefulWidget {
+  const _FirstScreen({required this.makeData, required this.onSignOut});
+
+  final TasksData Function() makeData;
+  final void Function(BuildContext context) onSignOut;
+
+  @override
+  State<_FirstScreen> createState() => _FirstScreenState();
+}
+
+class _FirstScreenState extends State<_FirstScreen> {
+  late final TasksData _data = widget.makeData();
+
+  @override
+  void initState() {
+    super.initState();
+    _data.start();
   }
 
-  ThemeData _themeFor(Brightness brightness) {
-    return ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1D6B58), brightness: brightness),
-      fontFamily: 'Nunito',
-    );
+  @override
+  void dispose() {
+    _data.dispose();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => TasksScreen(data: _data, onSignOut: widget.onSignOut);
 }
