@@ -130,6 +130,23 @@ Future<void> _fillInTask(WidgetTester tester, String title) async {
   await _waitFor(tester, find.text('About Sunday'));
 }
 
+/// Sorts the first list by date, and back.
+Future<void> _sortByDate(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.byTooltip('Sort My Tasks'));
+  await _tapWhenShown(tester, find.widgetWithText(MenuItemButton, 'Date'));
+  await _waitFor(tester, find.text('Late'));
+  await _tapWhenShown(tester, find.byTooltip('Sort My Tasks'));
+  await _tapWhenShown(tester, find.widgetWithText(MenuItemButton, 'My order'));
+  await _waitUntilGone(tester, find.text('Late'));
+}
+
+/// Moves a task down with its menu.
+Future<void> _moveTaskDown(WidgetTester tester, String title) async {
+  await tester.longPress(find.text(title));
+  await _tapWhenShown(tester, find.widgetWithText(MenuItemButton, 'Move down'));
+  await _waitUntilGone(tester, find.text('Move down'));
+}
+
 /// Finishes a task with a subtask, and finds it among the completed ones.
 Future<void> _finishTask(WidgetTester tester, String title) async {
   await _tapWhenShown(tester, find.byTooltip('Complete $title'));
@@ -157,6 +174,8 @@ void main() {
     await _openDemo(tester);
     await _addTask(tester, 'Call Ana');
     await _fillInTask(tester, 'Call Ana');
+    await _sortByDate(tester);
+    await _moveTaskDown(tester, 'Call Ana');
     await _finishTask(tester, 'Call Ana');
     await _signOut(tester);
     _report(null);

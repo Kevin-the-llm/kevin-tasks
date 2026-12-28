@@ -1,27 +1,80 @@
 // The tasks of one list, and those with a star.
 import 'package:material_ui/material_ui.dart';
 
+import '../data/days.dart';
 import '../data/models.dart';
+import '../data/task_order.dart';
 import '../data/tasks_data.dart';
 import 'add_task.dart';
+import 'day_words.dart';
 import 'list_menu.dart';
 import 'look.dart';
+import 'sort_button.dart';
+import 'task_drag.dart';
 import 'task_row.dart';
 import 'widgets.dart';
 
-/// A task in a list, and whether it sits under its parent.
-typedef _Line = ({Task task, bool isIndented});
+/// A line of a list: a task, or the heading of a day.
+typedef _Line = ({Task? task, String? heading, bool isIndented, bool isUnderItsDay});
 
-/// The open tasks of a list, each with its subtasks right after it.
+/// The open tasks of a list in its order, each with its subtasks right after it.
+/// By date they are under headings.
 List<_Line> _linesOf(TasksData data, TaskList list) {
   final lines = <_Line>[];
-  for (final task in data.openTasks(list.id)) {
-    lines.add((task: task, isIndented: false));
+  String? lastHeading;
+  for (final task in sortTasks(data.openTasks(list.id), list.sort)) {
+    final heading = list.sort == ListSort.date ? _headingOf(task, data.today) : null;
+    if (heading != null && heading != lastHeading) {
+      lines.add((task: null, heading: heading, isIndented: false, isUnderItsDay: false));
+      lastHeading = heading;
+    }
+    final isUnderItsDay = heading != null && heading != _late;
+    lines.add((task: task, heading: null, isIndented: false, isUnderItsDay: isUnderItsDay));
     for (final subtask in data.openSubtasks(task)) {
-      lines.add((task: subtask, isIndented: true));
+      lines.add((task: subtask, heading: null, isIndented: true, isUnderItsDay: false));
     }
   }
   return lines;
+}
+
+const _late = 'Late';
+
+String _headingOf(Task task, DateTime today) {
+  final date = task.date;
+  if (date == null) return 'No date';
+  if (date.isBefore(today)) return _late;
+  final day = shortDay(date, today);
+  if (date == today) return 'Today, $day';
+  return date == addDays(today, 1) ? 'Tomorrow, $day' : day;
+}
+
+/// Shows one line of a list.
+class _LineView extends StatelessWidget {
+  const _LineView({required this.data, required this.list, required this.line});
+
+  final TasksData data;
+  final TaskList list;
+  final _Line line;
+
+  @override
+  Widget build(BuildContext context) {
+    final task = line.task, heading = line.heading;
+    if (heading != null) {
+      final colour = heading == _late ? context.palette.dangerInk : context.palette.soft;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+        child: Heading(heading, size: 14, colour: colour),
+      );
+    }
+    return TaskRow(
+      key: ValueKey(task!.id),
+      data: data,
+      task: task,
+      isIndented: line.isIndented,
+      isInOwnOrder: list.sort == ListSort.mine,
+      isUnderItsDay: line.isUnderItsDay,
+    );
+  }
 }
 
 /// The name of a list, with what can be done to it.
@@ -32,13 +85,31 @@ class _ListHead extends StatelessWidget {
   final TaskList list;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 14, right: 4),
-    child: Row(
-      children: [
-        Expanded(child: Heading(list.title)),
-        ListMenuButton(data: data, list: list),
-      ],
+  Widget build(BuildContext context) => ListDropTarget(
+    data: data,
+    listId: list.id,
+    child: Padding(
+      padding: const EdgeInsets.only(left: 14, right: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Heading(list.title)),
+              SortButton(data: data, list: list),
+              ListMenuButton(data: data, list: list),
+            ],
+          ),
+          if (list.sort != ListSort.mine)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                sortWords(list.sort),
+                style: TextStyle(fontSize: 14, color: context.palette.soft),
+              ),
+            ),
+        ],
+      ),
     ),
   );
 }
@@ -87,12 +158,8 @@ class ListPage extends StatelessWidget {
             if (lines.isEmpty) const SliverToBoxAdapter(child: EmptyWords('No tasks here.')),
             SliverList.builder(
               itemCount: lines.length,
-              itemBuilder: (context, index) => TaskRow(
-                key: ValueKey(lines[index].task.id),
-                data: data,
-                task: lines[index].task,
-                isIndented: lines[index].isIndented,
-              ),
+              itemBuilder: (context, index) =>
+                  _LineView(data: data, list: list, line: lines[index]),
             ),
           ],
         ),
@@ -235,16 +302,11 @@ class _ListCard extends StatelessWidget {
             AddTaskButton(data: data, list: list),
             if (lines.isEmpty) const EmptyWords('No tasks here.'),
             for (final line in lines.take(_mostLines))
-              TaskRow(
-                key: ValueKey(line.task.id),
-                data: data,
-                task: line.task,
-                isIndented: line.isIndented,
-              ),
+              _LineView(data: data, list: list, line: line),
             if (lines.length > _mostLines)
               PlainButton(
                 icon: Icons.expand_more,
-                label: 'Show all ${lines.length} tasks',
+                label: 'Show all ${data.countOpen(list.id)} tasks',
                 onPressed: onOpen,
               ),
             const Divider(height: 13),

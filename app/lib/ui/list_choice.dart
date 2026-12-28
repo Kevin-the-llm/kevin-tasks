@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/tasks_data.dart';
 import 'look.dart';
+import 'task_drag.dart';
 import 'widgets.dart';
 
 /// What the screen shows: the tasks with a star, every list, or one of them.
@@ -55,11 +56,15 @@ class ListTabs extends StatelessWidget {
             child: const Icon(Icons.star_border, size: 20, semanticLabel: 'Starred'),
           ),
           for (final list in data.lists)
-            _Tab(
+            ListDropTarget(
               key: ValueKey(list.id),
-              isShown: shown.listId == list.id,
-              onTap: () => onShow(Shown.list(list.id)),
-              child: Text(list.title),
+              data: data,
+              listId: list.id,
+              child: _Tab(
+                isShown: shown.listId == list.id,
+                onTap: () => onShow(Shown.list(list.id)),
+                child: Text(list.title),
+              ),
             ),
           IconButton(
             tooltip: 'New list',
@@ -73,7 +78,7 @@ class ListTabs extends StatelessWidget {
 }
 
 class _Tab extends StatefulWidget {
-  const _Tab({super.key, required this.isShown, required this.onTap, required this.child});
+  const _Tab({required this.isShown, required this.onTap, required this.child});
 
   final bool isShown;
   final VoidCallback onTap;
@@ -177,7 +182,11 @@ class SideLists extends StatelessWidget {
           ),
         ),
         for (final list in lists)
-          _buildRow(Icons.list, list.title, data.countOpen(list.id), Shown.list(list.id)),
+          ListDropTarget(
+            data: data,
+            listId: list.id,
+            child: _buildRow(Icons.list, list.title, data.countOpen(list.id), Shown.list(list.id)),
+          ),
         PlainButton(icon: Icons.add, label: 'New list', onPressed: onNewList),
       ],
     );
