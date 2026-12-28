@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.9.1...v0.10.0) (2026-12-28)
+
+
+### Features
+
+* import from Google Tasks starts with a "Sign in with Google" button ([#38](https://github.com/Kevin-the-llm/kevin-tasks/issues/38)) ([520230b](https://github.com/Kevin-the-llm/kevin-tasks/commit/520230bb2d8ac957334a6433df4fb3ba73c92a23))
+
 ## [0.9.1](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.9.0...v0.9.1) (2026-12-28)
 
 
