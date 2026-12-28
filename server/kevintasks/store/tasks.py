@@ -113,7 +113,7 @@ class TaskStore:
                 task = dataclasses.replace(task, list_id=parent.list_id)
             check_fits(task, has_subtasks=False)
             self._check_room(user_id)
-            self.check_room_in_list(task.list_id)
+            self.check_room_in_list(task.list_id, [task])
             task = dataclasses.replace(task, position=self._top_of(task.list_id, task.parent_id))
             self.insert(user_id, task)
             return self.get(user_id, task.id), True
@@ -187,20 +187,25 @@ class TaskStore:
             if task.deleted_at is None:
                 return [task]
             if task.parent_id is not None:
-                self._check_parent_for_restore(user_id, task)
+                # The parent can have moved to another list in the meantime.
+                parent = self._get_parent_for_restore(user_id, task)
+                task = dataclasses.replace(task, list_id=parent.list_id)
             rows = self.database.rows(
                 "SELECT * FROM tasks WHERE parent_id = ? AND deleted_at = ?", (task_id, task.deleted_at))
+            deleted_tasks = [task]
+            for row in rows:
+                deleted_tasks.append(self._read(row))
+            self.check_room_in_list(task.list_id, deleted_tasks)
             restored = []
-            for deleted_task in [task, *[self._read(row) for row in rows]]:
+            for deleted_task in deleted_tasks:
                 restored.append(self.save(user_id, dataclasses.replace(deleted_task, deleted_at=None)))
             return restored
 
-    def _check_parent_for_restore(self, user_id, subtask):
-        """Stops a subtask from coming back to where it no longer fits."""
+    def _get_parent_for_restore(self, user_id, subtask):
+        """Returns the parent, or stops a subtask that no longer fits there."""
         if subtask.completed_at is None:
-            self.open_parent(user_id, subtask.parent_id)
-            return
-        self.get(user_id, subtask.parent_id)
+            return self.open_parent(user_id, subtask.parent_id)
+        return self.get(user_id, subtask.parent_id)
 
     def clear_completed(self, user_id, list_id):
         """Deletes the finished tasks of a list. Returns how many there were."""
@@ -225,12 +230,13 @@ class TaskStore:
         if row["count"] >= MOST_TASKS:
             raise Refused("too_many")
 
-    def check_room_in_list(self, list_id):
-        """Stops a list from getting too long to show."""
+    def check_room_in_list(self, list_id, new_tasks):
+        """Stops a list from getting too long to show with the new tasks."""
+        new_count = len([task for task in new_tasks if task.completed_at is None])
         row = self.database.row(
             "SELECT COUNT(*) AS count FROM tasks "
             "WHERE list_id = ? AND completed_at IS NULL AND deleted_at IS NULL", (list_id,))
-        if row["count"] >= MOST_OPEN_TASKS_IN_LIST:
+        if new_count > 0 and row["count"] + new_count > MOST_OPEN_TASKS_IN_LIST:
             raise Refused("too_many")
 
     def _top_of(self, list_id, parent_id):

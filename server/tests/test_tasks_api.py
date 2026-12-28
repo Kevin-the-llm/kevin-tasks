@@ -140,6 +140,16 @@ class NewTaskTest(TasksTestCase):
                 body = {"id": MILK, "list_id": self.list_id, "title": "Milk"}
                 self.assert_refused(409, "POST", "/v1/tasks", body, code="too_many")
 
+    def test_too_many_with_the_subtasks_that_come_along(self):
+        self.make_trip()
+        body = {"list_id": GROCERIES_ID, "parent_id": None, "previous_id": None}
+        with unittest.mock.patch.object(task_store, "MOST_OPEN_TASKS_IN_LIST", 2):
+            self.assert_refused(409, "POST", f"/v1/tasks/{TRIP}/move", body, code="too_many")
+            self.delete(TRIP)
+            self.assert_refused(409, "POST", f"/v1/tasks/{TRIP}/restore", code="too_many")
+        self.act(TRIP, "restore")
+        self.move(TRIP, list_id=GROCERIES_ID)
+
     def test_a_new_subtask_opens_its_finished_parent(self):
         self.make_task(TRIP)
         self.complete(TRIP)
@@ -230,6 +240,13 @@ class RulesForChangesTest(TasksTestCase):
         moved = self.move(TRIP, list_id=GROCERIES_ID)
         self.assertEqual(moved["list_id"], GROCERIES_ID)
         self.assertEqual(self.kept(TICKETS).list_id, GROCERIES_ID)
+        self.assertEqual(self.group(GROCERIES_ID, TRIP), [TICKETS, HOTEL])
+
+    def test_rule_6_a_deleted_subtask_comes_back_in_the_new_list_of_its_parent(self):
+        self.make_trip()
+        self.delete(TICKETS)
+        self.move(TRIP, list_id=GROCERIES_ID)
+        self.act(TICKETS, "restore")
         self.assertEqual(self.group(GROCERIES_ID, TRIP), [TICKETS, HOTEL])
 
     def test_rule_7_sending_a_write_twice_does_it_once(self):

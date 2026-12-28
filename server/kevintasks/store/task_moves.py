@@ -23,7 +23,7 @@ class TaskMover:
             if parent_id is not None:
                 list_id = self._check_parent(user_id, task, subtasks, parent_id)
             if list_id != task.list_id:
-                self.tasks.check_room_in_list(list_id)
+                self.tasks.check_room_in_list(list_id, [task, *subtasks])
             moved = dataclasses.replace(task, list_id=list_id, parent_id=parent_id)
             check_fits(moved, has_subtasks=bool(subtasks))
             position = self._make_place(user_id, moved, previous_id)
