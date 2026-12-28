@@ -99,7 +99,7 @@ def from_habitica(item, time_zone):
         title=item["text"][:LONGEST_TITLE] or NO_TITLE,
         notes=(item.get("notes") or "")[:LONGEST_NOTES],
         day=day,
-        difficulty=_read_priority(item.get("priority")),
+        difficulty=read_priority(item.get("priority")),
         checklist=tuple(checklist),
         schedule=schedule)
 
@@ -126,7 +126,7 @@ def _write_day(day, time_zone):
     return noon.astimezone(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-def _read_priority(priority):
+def read_priority(priority):
     """Returns the difficulty that is closest to one of Habitica's."""
     if not isinstance(priority, int | float):
         return "easy"

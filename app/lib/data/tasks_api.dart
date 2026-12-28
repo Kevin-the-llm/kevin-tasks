@@ -5,6 +5,7 @@ import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'debug_report.dart';
 import 'google_import.dart';
 import 'habitica.dart';
+import 'habits.dart';
 import 'models.dart';
 
 export 'package:kevin_sign_in/kevin_sign_in.dart' show HomeStream, NoAnswer, NotHome, SignInAgain;
@@ -138,6 +139,19 @@ abstract class TasksApi {
 
   /// Forgets the account. With [deletesThere], what came from Kevin goes from Habitica.
   Future<void> disconnectHabitica({required bool deletesThere});
+
+  /// The Habits at Habitica. These calls need a connected account.
+  Future<List<Habit>> habits();
+
+  /// [fields] has the title, and maybe more.
+  Future<Habit> addHabit(Map<String, Object?> fields);
+
+  Future<Habit> changeHabit(String habitId, Map<String, Object?> fields);
+
+  Future<void> deleteHabit(String habitId);
+
+  /// Taps the plus or the minus of a Habit. It counts each time.
+  Future<Habitica> scoreHabit(String habitId, {required bool isPlus});
 
   /// Sends the app's own log home.
   Future<void> sendDebugReport(NewDebugReport report);

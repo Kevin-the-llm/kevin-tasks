@@ -40,22 +40,22 @@ NOT_CONNECTED = {
 
 def get_habitica(request):
     """GET /v1/habitica"""
-    _check_is_on(request)
+    check_is_on(request)
     account = request.services.habitica_accounts.find(request.person.id)
     if account is not None and account.state in (ON, UNREACHABLE):
         request.services.habitica_syncer.ask_for_round(account)
-    return 200, _account_json(account)
+    return 200, account_json(account)
 
 
 def post_habitica_check(request):
     """POST /v1/habitica/check"""
-    _check_is_on(request)
+    check_is_on(request)
     fields = validate.checked_fields(request.read_json(), LOGIN_CHECKS, required=LOGIN_CHECKS)
     login = HabiticaLogin(fields["user_id"], fields["api_token"])
     client = request.services.habitica_client.for_waiting_person()
-    profile = read_profile(_ask_habitica(client.read_user, login))
+    profile = read_profile(ask_habitica(client.read_user, login))
     counts = {"todo": 0, "daily": 0}
-    for item in _ask_habitica(client.list_tasks, login):
+    for item in ask_habitica(client.list_tasks, login):
         if is_own_task(item):
             counts[item["type"]] += 1
     tasks = request.services.tasks.list_open_for_habitica(request.person.id)
@@ -71,18 +71,18 @@ def post_habitica_check(request):
 
 def put_habitica(request):
     """PUT /v1/habitica"""
-    _check_is_on(request)
+    check_is_on(request)
     fields = validate.checked_fields(request.read_json(), CONNECT_CHECKS, required=CONNECT_CHECKS)
     login = HabiticaLogin(fields["user_id"], fields["api_token"])
     client = request.services.habitica_client.for_waiting_person()
-    profile = read_profile(_ask_habitica(client.read_user, login))
+    profile = read_profile(ask_habitica(client.read_user, login))
     if request.services.habitica_accounts.is_in_use(login.user_id, request.person.id):
         raise bad_request("Somebody else here has connected this Habitica account.")
     with request.services.database.transaction():
         _use_list(request, fields["new_tasks_list_id"])
         account = _connect(request, login, fields["new_tasks_list_id"], profile)
     request.services.habitica_syncer.want_round(request.person.id)
-    return 200, _account_json(account)
+    return 200, account_json(account)
 
 
 def _connect(request, login, new_tasks_list_id, profile):
@@ -105,11 +105,11 @@ def _connect(request, login, new_tasks_list_id, profile):
 
 def patch_habitica(request):
     """PATCH /v1/habitica"""
-    _check_is_on(request)
+    check_is_on(request)
     fields = validate.checked_fields(request.read_json(), CHANGE_CHECKS, required=CHANGE_CHECKS)
-    _find_account(request)
+    find_account(request)
     _use_list(request, fields["new_tasks_list_id"])
-    return 200, _account_json(
+    return 200, account_json(
         request.services.habitica_accounts.change(request.person.id, **fields))
 
 
@@ -122,19 +122,19 @@ def _use_list(request, list_id):
 
 def post_habitica_missing(request):
     """POST /v1/habitica/missing"""
-    _check_is_on(request)
+    check_is_on(request)
     fields = validate.checked_fields(request.read_json(), MISSING_CHECKS, required=MISSING_CHECKS)
-    account = _find_account(request)
+    account = find_account(request)
     if account.state == ASKS:
         account = request.services.habitica_accounts.change(
             request.person.id, state=ON, missing_count=0, missing_answer=fields["action"])
         request.services.habitica_syncer.want_round(request.person.id)
-    return 200, _account_json(account)
+    return 200, account_json(account)
 
 
 def delete_habitica(request):
     """DELETE /v1/habitica"""
-    _check_is_on(request)
+    check_is_on(request)
     fields = validate.checked_fields(
         request.read_json(), DISCONNECT_CHECKS, required=DISCONNECT_CHECKS)
     accounts = request.services.habitica_accounts
@@ -146,13 +146,13 @@ def delete_habitica(request):
     return 200, {}
 
 
-def _check_is_on(request):
+def check_is_on(request):
     """Answers as if there were no such call when this home has no Habitica."""
     if request.services.habitica_client is None:
         raise not_found()
 
 
-def _find_account(request):
+def find_account(request):
     """Returns the person's account. Stops the call without one."""
     account = request.services.habitica_accounts.find(request.person.id)
     if account is None or account.state == LEAVING:
@@ -160,7 +160,7 @@ def _find_account(request):
     return account
 
 
-def _ask_habitica(ask, *arguments):
+def ask_habitica(ask, *arguments):
     """Calls the client, and turns its problems into answers for the app."""
     try:
         return ask(*arguments)
@@ -170,7 +170,7 @@ def _ask_habitica(ask, *arguments):
         raise habitica_down() from None
 
 
-def _account_json(account):
+def account_json(account):
     """Writes an account in the API's form, without the login."""
     if account is None or account.state == LEAVING:
         return NOT_CONNECTED

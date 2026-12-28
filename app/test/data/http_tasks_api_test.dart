@@ -130,6 +130,22 @@ void main() {
     );
   });
 
+  test('the calls about Habits', () async {
+    const habits = '/v1/habitica/habits', fields = {'title': 'Drink water'};
+    await check('Habits', 'GET $habits', api.habits);
+    await check('Habit', 'POST $habits', () => api.addHabit(fields), body: fields);
+    await check('Habit', 'PATCH $habits/a', () => api.changeHabit('a', fields), body: fields);
+    await check('Done', 'DELETE $habits/a', () => api.deleteHabit('a'));
+    for (final (isPlus, direction) in [(true, 'up'), (false, 'down')]) {
+      await check(
+        'Habitica',
+        'POST $habits/a/score',
+        () => api.scoreHabit('a', isPlus: isPlus),
+        body: {'direction': direction},
+      );
+    }
+  });
+
   test('the calls that change settings and lists', () async {
     final zone = {'time_zone': 'UTC'}, sort = {'sort': 'date'}, id = {'id': 'a'};
     await check('Settings', 'PUT /v1/settings', () => api.changeSettings(zone), body: zone);

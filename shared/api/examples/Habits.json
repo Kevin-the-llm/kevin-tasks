@@ -1,0 +1,28 @@
+{
+  "habits": [
+    {
+      "id": "5d0d1b3e-7c56-4a83-9b0e-3a4b6f5a2c11",
+      "title": "Drink water",
+      "notes": "A whole glass",
+      "has_plus": true,
+      "has_minus": false,
+      "plus_count": 3,
+      "minus_count": 0,
+      "resets": "daily",
+      "difficulty": "easy",
+      "is_own": true
+    },
+    {
+      "id": "8f3a2f0c-52b9-4b0c-8a58-0d9c1f2e6b22",
+      "title": "Take the stairs",
+      "notes": "",
+      "has_plus": true,
+      "has_minus": true,
+      "plus_count": 4,
+      "minus_count": 1,
+      "resets": "weekly",
+      "difficulty": "medium",
+      "is_own": false
+    }
+  ]
+}

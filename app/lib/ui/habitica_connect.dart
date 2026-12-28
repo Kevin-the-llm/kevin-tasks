@@ -195,7 +195,7 @@ class _HabiticaPreviewState extends State<HabiticaPreview> {
         icon: Icons.arrow_back,
         child: _TwoLines(
           '${countWords(check.todoCount, 'To Do')} and $dailies from Habitica to here',
-          'Habits, rewards and challenges stay in Habitica',
+          'Habits get a tab here. Rewards and challenges stay in Habitica.',
         ),
       ),
       const FormRow(

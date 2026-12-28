@@ -4,6 +4,7 @@ import 'debug_report.dart';
 import 'demo_tasks.dart';
 import 'google_import.dart';
 import 'habitica.dart';
+import 'habits.dart';
 import 'models.dart';
 import 'task_book.dart';
 import 'tasks_api.dart';
@@ -29,6 +30,9 @@ class FakeTasksApi implements TasksApi {
 
   /// The account at Habitica. Null for a home without Habitica.
   Habitica? account;
+
+  /// The Habits of [account].
+  List<Habit> habitList = [...demoHabits];
 
   /// What Habitica says about a login. The tests change it to one that it refuses.
   TasksRefused? loginRefusal;
@@ -234,6 +238,65 @@ class FakeTasksApi implements TasksApi {
   Future<void> disconnectHabitica({required bool deletesThere}) => _answer(() {
     deletedThere = deletesThere;
     account = const Habitica(state: HabiticaState.off);
+  });
+
+  /// The Habits need a connected account, like at home.
+  Habitica _needConnected() {
+    final habitica = _needAccount();
+    if (!habitica.isConnected) throw const TasksRefused('Not found.', isMissing: true);
+    return habitica;
+  }
+
+  Habit _findHabit(String habitId) => habitList.firstWhere(
+    (habit) => habit.id == habitId,
+    orElse: () => throw const TasksRefused('Not found.', isMissing: true),
+  );
+
+  void _replaceHabit(Habit changed) =>
+      habitList = [for (final habit in habitList) habit.id == changed.id ? changed : habit];
+
+  @override
+  Future<List<Habit>> habits() => _answer(() {
+    _needConnected();
+    return habitList;
+  });
+
+  @override
+  Future<Habit> addHabit(Map<String, Object?> fields) => _answer(() {
+    _needConnected();
+    final blank = Habit(id: newId(), title: '').toJson();
+    final added = Habit.fromJson({...blank, ...fields});
+    habitList = [added, ...habitList];
+    return added;
+  });
+
+  @override
+  Future<Habit> changeHabit(String habitId, Map<String, Object?> fields) => _answer(() {
+    _needConnected();
+    final changed = Habit.fromJson({..._findHabit(habitId).toJson(), ...fields});
+    _replaceHabit(changed);
+    return changed;
+  });
+
+  @override
+  Future<void> deleteHabit(String habitId) => _answer(() {
+    _needConnected();
+    final habit = _findHabit(habitId);
+    habitList = [
+      for (final other in habitList)
+        if (other != habit) other,
+    ];
+  });
+
+  @override
+  Future<Habitica> scoreHabit(String habitId, {required bool isPlus}) => _answer(() {
+    final habitica = _needConnected();
+    _replaceHabit(_findHabit(habitId).tapped(isPlus: isPlus));
+    if (!isPlus) return account = habitica.changed(health: habitica.health! - 1);
+    return account = habitica.changed(
+      experience: habitica.experience! + 6,
+      gold: habitica.gold! + 1,
+    );
   });
 
   @override

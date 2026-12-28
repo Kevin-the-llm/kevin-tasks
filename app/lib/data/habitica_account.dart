@@ -1,5 +1,6 @@
 // The person's account at Habitica, as home last described it.
 import 'habitica.dart';
+import 'habits.dart';
 import 'tasks_api.dart';
 
 /// What the person got or lost since the app last looked.
@@ -41,6 +42,9 @@ class HabiticaAccount {
   /// Called when something here is different.
   final void Function() onChange;
 
+  /// The Habits of the account. They are forgotten when it changes.
+  late final habits = Habits(_api, onChange: onChange);
+
   Habitica? _habitica;
   final _rewards = <HabiticaReward>[];
 
@@ -65,6 +69,7 @@ class HabiticaAccount {
   void _show(Habitica? habitica) {
     final before = _habitica;
     _habitica = habitica;
+    if (!isConnected || before?.username != habitica?.username) habits.forget();
     if (before != null && habitica != null && before.username == habitica.username) {
       final reward = HabiticaReward.between(before, habitica);
       if (!reward.isEmpty) _rewards.add(reward);
@@ -90,6 +95,10 @@ class HabiticaAccount {
       _show(await _api.changeHabiticaList(newTasksListId));
 
   Future<void> answerMissing(MissingAnswer answer) async => _show(await _api.answerMissing(answer));
+
+  /// Taps the plus or the minus of a Habit, which changes how the person is doing.
+  Future<void> score(Habit habit, {required bool isPlus}) =>
+      habits.score(habit, isPlus: isPlus, onScored: _show);
 
   Future<void> disconnect({required bool deletesThere}) async {
     await _api.disconnectHabitica(deletesThere: deletesThere);

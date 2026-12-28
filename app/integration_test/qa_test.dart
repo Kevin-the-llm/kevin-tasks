@@ -209,6 +209,27 @@ Future<void> _connectHabitica(WidgetTester tester) async {
   await _waitFor(tester, find.text('alex, level 14'));
 }
 
+/// Leaves the settings for the Habits, taps one, and makes and deletes another.
+Future<void> _useHabits(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.byTooltip('Back'));
+  await _tapWhenShown(tester, find.text('Habits'));
+  await _tapWhenShown(tester, find.byTooltip('Plus for Drink a glass of water'));
+  await _waitFor(tester, find.text('4 plus today'));
+  await _tapWhenShown(tester, find.byTooltip('Minus for Take the stairs'));
+  await _waitFor(tester, find.text('4 plus, 2 minus this week'));
+  // The message about the reward lies over the button until it goes away.
+  await _waitUntilGone(tester, find.byType(SnackBar));
+
+  await _tapWhenShown(tester, find.byTooltip('Add a Habit'));
+  await _type(tester, find.widgetWithText(TextField, 'Habit'), 'Read a page');
+  await _tapWhenShown(tester, find.widgetWithText(FilledButton, 'Save'));
+  await _tapWhenShown(tester, find.text('Read a page'));
+  await _tapWhenShown(tester, find.byTooltip('Delete Habit'));
+  await _tapWhenShown(tester, find.widgetWithText(TextButton, 'Delete'));
+  await _waitUntilGone(tester, find.text('Read a page'));
+  await _tapWhenShown(tester, find.byTooltip('Settings'));
+}
+
 /// Signs out in the settings, which goes back to the sign-in screen.
 Future<void> _signOut(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Sign out'));
@@ -229,6 +250,7 @@ void main() {
     await _changeSettings(tester);
     await _importFromGoogle(tester);
     await _connectHabitica(tester);
+    await _useHabits(tester);
     await _signOut(tester);
     _report(null);
     // The test fails if the page still holds this at the end.

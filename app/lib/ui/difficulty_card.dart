@@ -22,19 +22,33 @@ class DifficultyCard extends StatelessWidget {
         spacing: 4,
         children: [
           const Heading('Difficulty in Habitica', size: 15),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final MapEntry(key: difficulty, value: words) in _difficulties.entries)
-                ChoiceChip(
-                  label: Text(words),
-                  selected: task.difficulty == difficulty,
-                  onSelected: (_) => data.changeTask(task, {'difficulty': difficulty}),
-                ),
-            ],
+          DifficultyChips(
+            chosen: task.difficulty,
+            onChosen: (difficulty) => data.changeTask(task, {'difficulty': difficulty}),
           ),
         ],
       ),
     ),
+  );
+}
+
+/// The four difficulties, with the one that is chosen.
+class DifficultyChips extends StatelessWidget {
+  const DifficultyChips({super.key, required this.chosen, required this.onChosen});
+
+  final String chosen;
+  final ValueChanged<String> onChosen;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 6,
+    children: [
+      for (final MapEntry(key: difficulty, value: words) in _difficulties.entries)
+        ChoiceChip(
+          label: Text(words),
+          selected: chosen == difficulty,
+          onSelected: (_) => onChosen(difficulty),
+        ),
+    ],
   );
 }

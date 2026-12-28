@@ -1,0 +1,12 @@
+{
+  "id": "5d0d1b3e-7c56-4a83-9b0e-3a4b6f5a2c11",
+  "title": "Drink water",
+  "notes": "A whole glass",
+  "has_plus": true,
+  "has_minus": false,
+  "plus_count": 3,
+  "minus_count": 0,
+  "resets": "daily",
+  "difficulty": "easy",
+  "is_own": true
+}

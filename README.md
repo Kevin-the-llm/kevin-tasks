@@ -14,7 +14,8 @@ deleting. A change shows on the other devices within a second. On a phone it als
 away from home: what you change there is sent when home answers again. Reminders come at
 the date and the deadline of a task, on a phone also with the app closed. A widget shows a
 list on the home screen, and text from another app can become a task. The Android app
-brings in lists from Google Tasks.
+brings in lists from Google Tasks. With an account at Habitica connected, tasks stay in
+step with its To Dos and Dailies, and a tab shows its Habits.
 
 What it protects, and what it can't, is in [docs/threat-model.md](docs/threat-model.md).
 

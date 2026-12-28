@@ -3,6 +3,7 @@
 import 'days.dart';
 import 'google_import.dart';
 import 'habitica.dart';
+import 'habits.dart';
 import 'models.dart';
 
 const demoTimeZone = 'Europe/Paris';
@@ -32,6 +33,28 @@ Habitica demoHabitica(DateTime now) => Habitica(
     ),
   ],
 );
+
+/// The demo's Habits: a good one, one with both sides, and one of a challenge.
+const demoHabits = [
+  Habit(id: 'demo-water', title: 'Drink a glass of water', plusCount: 3),
+  Habit(
+    id: 'demo-stairs',
+    title: 'Take the stairs',
+    notes: 'Minus for the lift',
+    hasMinus: true,
+    plusCount: 4,
+    minusCount: 1,
+    resets: HabitResets.weekly,
+    difficulty: 'medium',
+  ),
+  Habit(
+    id: 'demo-snacks',
+    title: 'Snacks after dinner',
+    hasPlus: false,
+    hasMinus: true,
+    isOwn: false,
+  ),
+];
 
 /// The tasks around [today], the last one first, because a new one goes on top.
 List<Map<String, Object?>> demoTasksAround(DateTime today) => [

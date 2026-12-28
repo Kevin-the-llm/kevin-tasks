@@ -58,7 +58,11 @@ class FakeHabitica:
         if login != (PLAYER_ID, API_TOKEN):
             raise make_http_error(401)
         body = json.loads(request.data) if request.data else None
-        data = self._answer(request.method, path.partition("?")[0].strip("/").split("/"), body)
+        parts = path.partition("?")[0].strip("/").split("/")
+        if path == "/tasks/user?type=habits":
+            data = [item for item in self.items.values() if item["type"] == "habit"]
+        else:
+            data = self._answer(request.method, parts, body)
         return io.BytesIO(json.dumps({"success": True, "data": data}).encode())
 
     def _answer(self, method, parts, body):
@@ -118,6 +122,8 @@ class FakeHabitica:
 
     def _score(self, item, direction):
         is_up = direction == "up"
+        if item["type"] == "habit":
+            return self._score_habit(item, is_up)
         if item["completed"] == is_up:
             raise make_http_error(401)
         item["completed"] = is_up
@@ -127,6 +133,17 @@ class FakeHabitica:
         self.stats["exp"] += 10 * sign
         self.stats["gp"] += 1 * sign
         return {**self.stats, "delta": sign, "_tmp": {}}
+
+    def _score_habit(self, item, is_up):
+        """Counts it each time. A minus takes health, and no gold or experience."""
+        if is_up:
+            item["counterUp"] += 1
+            self.stats["exp"] += 10
+            self.stats["gp"] += 1
+        else:
+            item["counterDown"] += 1
+            self.stats["hp"] -= DAMAGE
+        return {**self.stats, "delta": 1 if is_up else -1, "_tmp": {}}
 
     # What the person does in Habitica, and what a test looks at.
 
@@ -140,6 +157,8 @@ class FakeHabitica:
             item |= {
                 "frequency": "weekly", "everyX": 1, "startDate": write_moment(self.now), "streak": 0,
                 "repeat": dict.fromkeys(WEEKDAYS, True), "daysOfMonth": [], "weeksOfMonth": []}
+        elif fields.get("type") == "habit":
+            item |= {"up": True, "down": True, "counterUp": 0, "counterDown": 0, "frequency": "daily"}
         else:
             item["date"] = None
         item |= fields

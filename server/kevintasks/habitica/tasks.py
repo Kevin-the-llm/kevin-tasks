@@ -11,9 +11,14 @@ def is_own_task(item):
     challenge and no group."""
     if item.get("type") not in (TODO, DAILY):
         return False
+    return not is_shared(item)
+
+
+def is_shared(item):
+    """Returns whether a challenge or a group has a task. The person can't change it."""
     is_in_challenge = "id" in (item.get("challenge") or {})
     is_in_group = "id" in (item.get("group") or {})
-    return not is_in_challenge and not is_in_group
+    return is_in_challenge or is_in_group
 
 
 def read_profile(user):
