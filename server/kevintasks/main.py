@@ -1,40 +1,93 @@
-"""The app's server. It only answers its health check until it has a job."""
+"""Starts the service. The README lists its settings."""
 
-import json
 import os
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import signal
+import threading
+from pathlib import Path
+
+from .api.auth import LibreChatAuth, open_without_redirects, parse_owners
+from .api.connection import DEFAULT_VPN_NETWORKS, parse_networks
+from .api.server import Services, make_api_server, make_metrics_server
+from .housekeeping import Housekeeping
+from .logjson import log
+from .metrics import Registry
+from .store.answers import AnswerStore
+from .store.changes import ChangeStore
+from .store.crypto import Keyring
+from .store.database import Database
+from .store.debug_reports import DebugReportStore
+from .store.people import PeopleStore
+from .times import known_time_zones
+
+DEFAULT_DATABASE = "/data/kevintasks.db"
 
 
-class RequestHandler(BaseHTTPRequestHandler):
-    """Answers each request with JSON."""
-
-    def do_GET(self):
-        if self.path == "/healthz":
-            self.send_json(200, {"status": "ok"})
-        else:
-            self.send_json(404, {"error": "not found"})
-
-    def send_json(self, status, body):
-        """Sends the body as JSON with the given HTTP status."""
-        encoded_body = json.dumps(body).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(encoded_body)))
-        self.end_headers()
-        self.wfile.write(encoded_body)
+def read_time_zone(environment):
+    """Returns the zone for people who never picked one."""
+    time_zone = environment.get("KEVINTASKS_TZ") or environment.get("TZ") or "UTC"
+    if time_zone not in known_time_zones():
+        raise SystemExit("KEVINTASKS_TZ is not a known time zone.")
+    return time_zone
 
 
-def create_server(port):
-    """Makes the HTTP server. Port 0 picks a free one."""
-    return ThreadingHTTPServer(("", port), RequestHandler)
+def make_auth(environment):
+    """Makes the login check against LibreChat."""
+    chat_url = environment.get("KEVINTASKS_CHAT_URL")
+    if not chat_url:
+        raise SystemExit("KEVINTASKS_CHAT_URL is required.")
+    owners = parse_owners(environment.get("KEVINTASKS_OWNERS", ""))
+    ca_file = environment.get("KEVINTASKS_CA_FILE") or None
+    return LibreChatAuth(chat_url, owners, open_without_redirects(ca_file))
+
+
+def find_debug_folder(environment):
+    """Returns where debug reports go: next to the store, if nothing else is set."""
+    store_folder = Path(environment.get("KEVINTASKS_DB", DEFAULT_DATABASE)).parent
+    return environment.get("KEVINTASKS_DEBUG_DIR") or store_folder / "debug-reports"
+
+
+def make_services(environment):
+    """Makes everything the calls use, from the environment's settings."""
+    auth = make_auth(environment)
+    time_zone = read_time_zone(environment)
+    keyring = Keyring.from_environment(environment)
+    database = Database(environment.get("KEVINTASKS_DB", DEFAULT_DATABASE), keyring)
+    changes = ChangeStore(database)
+    return Services(
+        auth=auth,
+        database=database,
+        people=PeopleStore(database, changes, time_zone),
+        changes=changes,
+        answers=AnswerStore(database),
+        debug_reports=DebugReportStore(find_debug_folder(environment)),
+        metrics=Registry(),
+        vpn_networks=parse_networks(environment.get("KEVINTASKS_VPN_NETS", DEFAULT_VPN_NETWORKS)))
 
 
 def main():
-    """Serves until the process is stopped."""
-    port = int(os.environ.get("PORT", "8080"))
-    server = create_server(port)
-    print(f"Listening on port {server.server_port}")
-    server.serve_forever()
+    """Serves until the process is told to stop."""
+    services = make_services(os.environ)
+    host = os.environ.get("KEVINTASKS_HOST", "0.0.0.0")
+    api_server = make_api_server(services, host, int(os.environ.get("KEVINTASKS_PORT", "8080")))
+    metrics_server = make_metrics_server(
+        services, host, int(os.environ.get("KEVINTASKS_METRICS_PORT", "9100")))
+    threading.Thread(target=metrics_server.serve_forever, daemon=True).start()
+
+    housekeeping = Housekeeping(services.changes, services.answers)
+    housekeeping.start()
+
+    def stop(_signal_number, _frame):
+        # shutdown() waits for serve_forever(), which runs on this thread.
+        threading.Thread(target=api_server.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    log("started", port=api_server.server_port)
+    api_server.serve_forever()
+    metrics_server.shutdown()
+    housekeeping.stop()
+    services.database.close()
+    log("stopped")
 
 
 if __name__ == "__main__":
