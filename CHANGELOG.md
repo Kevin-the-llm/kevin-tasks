@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.7.0...v0.8.0) (2026-12-28)
+
+
+### Features
+
+* connect Habitica in the settings, once home has it turned on ([#32](https://github.com/Kevin-the-llm/kevin-tasks/issues/32)) ([afce2b4](https://github.com/Kevin-the-llm/kevin-tasks/commit/afce2b4b5e9c66821fb0ebde705021c2ad725084))
+
 ## [0.7.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.6.0...v0.7.0) (2026-12-28)
 
 
