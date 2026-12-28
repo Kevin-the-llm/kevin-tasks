@@ -29,7 +29,7 @@ class FoundTask:
 
 def read_list_title(google_list):
     """Returns the title for our list."""
-    return google_list.get("title", "").strip()[:LONGEST_LIST_TITLE] or "Google Tasks"
+    return _read_text(google_list, "title").strip()[:LONGEST_LIST_TITLE] or "Google Tasks"
 
 
 def read_tasks(google_tasks, now):
@@ -39,7 +39,7 @@ def read_tasks(google_tasks, now):
     parents = []
     subtasks = []
     by_id = {google_task["id"]: google_task for google_task in google_tasks}
-    for google_task in sorted(google_tasks, key=lambda google_task: google_task.get("position", "")):
+    for google_task in sorted(google_tasks, key=lambda google_task: _read_text(google_task, "position")):
         task = _read_task(google_task, now)
         if task is None:
             continue
@@ -55,17 +55,25 @@ def _find_parent_id(google_task, by_id):
     """Returns the id of the parent that the task can have here, or None.
 
     We have one level of subtasks, and an open one needs an open parent."""
-    parent = by_id.get(google_task.get("parent"))
-    if parent is None or _is_left_out(parent) or by_id.get(parent.get("parent")) is not None:
+    parent = by_id.get(_read_text(google_task, "parent"))
+    if parent is None or _is_left_out(parent) or _read_text(parent, "parent") in by_id:
         return None
     if parent.get("status") == COMPLETED and google_task.get("status") != COMPLETED:
         return None
     return parent["id"]
 
 
+def _read_text(google_object, name):
+    """Returns a field of Google, or "" when there is no text in it."""
+    if not isinstance(google_object, dict):
+        return ""
+    text = google_object.get(name)
+    return text if isinstance(text, str) else ""
+
+
 def _is_left_out(google_task):
     """Returns whether there is nothing to bring in. Google keeps empty tasks."""
-    has_words = google_task.get("title", "").strip() or google_task.get("notes", "").strip()
+    has_words = _read_text(google_task, "title").strip() or _read_text(google_task, "notes").strip()
     return google_task.get("deleted", False) or not has_words
 
 
@@ -75,25 +83,28 @@ def _read_task(google_task, now):
         return None
     completed_at = None
     if google_task.get("status") == COMPLETED:
-        completed_at = _read_moment(google_task.get("completed", ""), now)
+        completed_at = _read_moment(_read_text(google_task, "completed"), now)
     return Task(
         id="",
         list_id="",
-        title=google_task.get("title", "").strip()[:LONGEST_TITLE] or "(No title)",
-        notes=google_task.get("notes", "")[:LONGEST_NOTES],
+        title=_read_text(google_task, "title").strip()[:LONGEST_TITLE] or "(No title)",
+        notes=_read_text(google_task, "notes")[:LONGEST_NOTES],
         links=_read_links(google_task),
-        date=_read_day(google_task.get("due", "")),
-        deadline=_read_deadline(google_task.get("deadline", {})),
+        date=_read_day(_read_text(google_task, "due")),
+        deadline=_read_deadline(google_task.get("deadline")),
         completed_at=completed_at)
 
 
 def _read_links(google_task):
     """Returns the links that an app can open, like the one to an email."""
+    google_links = google_task.get("links")
+    if not isinstance(google_links, list):
+        return ()
     links = []
-    for google_link in google_task.get("links", []):
-        address = google_link.get("link", "")
+    for google_link in google_links:
+        address = _read_text(google_link, "link")
         if address.startswith(("https://", "http://")) and len(address) <= LONGEST_ADDRESS:
-            links.append({"url": address, "title": google_link.get("description", "")[:LONGEST_TITLE]})
+            links.append({"url": address, "title": _read_text(google_link, "description")[:LONGEST_TITLE]})
     return tuple(links[:MOST_LINKS])
 
 
@@ -111,10 +122,10 @@ def _read_day(moment):
 
 def _read_deadline(google_deadline):
     """Returns the day of a deadline, or None. Google writes year, month and day apart."""
-    google_day = google_deadline.get("date", {})
     try:
+        google_day = google_deadline["date"]
         return datetime.date(google_day["year"], google_day["month"], google_day["day"]).isoformat()
-    except (KeyError, ValueError):
+    except (KeyError, TypeError, ValueError):
         return None
 
 

@@ -41,22 +41,29 @@ class GoogleImporter:
             if not is_known_list:
                 list_id = self._choose_list(user_id, title)
                 self._remember(user_id, google_list_id, LIST, list_id)
+            new_found_tasks = self._leave_out_known(user_id, found_tasks, is_known_list)
+            self.tasks.check_room(user_id, len(new_found_tasks))
+            self.tasks.check_room_in_list(list_id, [found.task for found in new_found_tasks])
             new_tasks = []
-            for found in found_tasks:
-                known_id = self._find_id(user_id, found.google_id, TASK)
-                # Deleting a list here takes its tasks along. They can come again.
-                if known_id is not None and (is_known_list or self._is_there(user_id, known_id)):
-                    continue
+            for found in new_found_tasks:
                 task = dataclasses.replace(found.task, id=str(uuid.uuid4()), list_id=list_id)
                 new_tasks.append(self._put_in_place(user_id, task, found.google_parent_id))
                 self._remember(user_id, found.google_id, TASK, task.id)
                 self.tasks.insert(user_id, new_tasks[-1])
-            # An error takes everything back.
-            self.tasks.check_room(user_id, 0)
-            self.tasks.check_room_in_list(list_id, [])
         to_check = [task.id for task in new_tasks if task.date and task.completed_at is None]
         return ImportReport(
             list_id, len(new_tasks), len(found_tasks) - len(new_tasks), to_check)
+
+    def _leave_out_known(self, user_id, found_tasks, is_known_list):
+        """Returns the FoundTasks that never came in before, each of them once."""
+        new_found_tasks = {}
+        for found in found_tasks:
+            known_id = self._find_id(user_id, found.google_id, TASK)
+            # Deleting a list here takes its tasks along. They can come again.
+            if known_id is not None and (is_known_list or self._is_there(user_id, known_id)):
+                continue
+            new_found_tasks[found.google_id] = found
+        return list(new_found_tasks.values())
 
     def _find_list(self, user_id, google_list_id):
         """Returns the id of the list that this one went to, if it is still there."""

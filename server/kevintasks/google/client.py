@@ -66,7 +66,7 @@ class GoogleTasksClient:
                 raise GoogleDown()
             url = f"{API_URL}{path}?{urllib.parse.urlencode(page_query)}"
             page = self._read(url, access_token, min(seconds_left, REQUEST_TIMEOUT_SECONDS))
-            items += page.get("items", [])
+            items += _read_items(page)
             page_token = page.get("nextPageToken")
             if page_token is None:
                 return items
@@ -91,6 +91,17 @@ class GoogleTasksClient:
         if not isinstance(answer, dict):
             raise GoogleDown()
         return answer
+
+
+def _read_items(page):
+    """Returns the items of a page. Everything after this counts on their ids."""
+    items = page.get("items", [])
+    if not isinstance(items, list):
+        raise GoogleDown()
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+            raise GoogleDown()
+    return items
 
 
 def _quote(google_id):

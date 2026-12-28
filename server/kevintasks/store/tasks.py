@@ -253,7 +253,7 @@ class TaskStore:
         row = self.database.row(
             "SELECT COUNT(*) AS count FROM tasks "
             "WHERE list_id = ? AND completed_at IS NULL AND deleted_at IS NULL", (list_id,))
-        if row["count"] + new_count > MOST_OPEN_TASKS_IN_LIST:
+        if new_count > 0 and row["count"] + new_count > MOST_OPEN_TASKS_IN_LIST:
             raise Refused("too_many")
 
     def _top_of(self, list_id, parent_id):

@@ -177,6 +177,24 @@ class GoogleApiTest(TasksTestCase):
         self.assertEqual((len(odd.title), len(odd.notes), odd.date, odd.deadline), (1024, 8192, None, None))
         self.assertIsNotNone(odd.completed_at)
 
+    def test_fields_of_another_kind_do_not_stop_the_import(self):
+        self.google.lists[0]["title"] = 5
+        self.google.tasks = [{
+            "id": "odd", "title": "Odd", "notes": 1, "due": 2, "deadline": {"date": {
+                "year": "2027", "month": 1, "day": 1}}, "status": "completed", "completed": 3,
+            "parent": ["trip"], "position": None, "links": [None, {"link": 4}]},
+            {"id": "other", "title": "Other", "deadline": "soon", "links": "none"}]
+        list_id = self.import_list()["list_id"]
+        self.assertEqual(self.titles(list_id), ["Odd", "Other"])
+        odd = self.find(list_id, "Odd")
+        self.assertEqual((odd.notes, odd.date, odd.deadline, odd.links), ("", None, None, ()))
+
+    def test_items_without_an_id_are_no_answer(self):
+        for items in ([{"title": "Trip"}], [{"id": 1}], ["trip"], {"id": "trip"}):
+            with self.subTest(items=items):
+                with unittest.mock.patch(f"{__name__}.make_page", return_value={"items": items}):
+                    self.assert_import_refused(502, "google_down")
+
     def test_a_refused_token_is_not_the_kevin_login(self):
         self.assert_import_refused(400, "google_sign_in", token="old")
         self.google.error = make_http_error(403)
@@ -198,6 +216,15 @@ class GoogleApiTest(TasksTestCase):
             self.assert_import_refused(409, "too_many")
         self.assertEqual(self.store.lists.everything(self.user_id), lists_before)
         self.assertEqual(self.import_list()["added_count"], 3)
+
+    def test_a_list_that_is_too_long_takes_what_is_finished(self):
+        list_id = self.import_list()["list_id"]
+        self.google.tasks = [TRIP, HOTEL, {**BILL, "id": "tax", "title": "Tax"}, {**BILL, "id": "tax"}]
+        with unittest.mock.patch.object(task_store, "MOST_OPEN_TASKS_IN_LIST", 1):
+            self.assertEqual(self.import_list()["added_count"], 1)
+            self.google.tasks = [{**TRIP, "id": "ferry", "title": "Ferry"}]
+            self.assert_import_refused(409, "too_many")
+        self.assertEqual(self.titles(list_id).count("Trip"), 1)
 
     def test_wrong_fields(self):
         for body in ({}, {"access_token": "a b"}, {"access_token": 1}):
