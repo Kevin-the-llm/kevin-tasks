@@ -41,6 +41,16 @@ def find_center(arguments, screen):
     return None
 
 
+def describe_screen(screen):
+    """Returns the words on the screen, to find out what it shows instead."""
+    if screen is None:
+        return "nothing that can be read"
+    words = []
+    for node in screen.iter("node"):
+        words.extend([node.get("text"), node.get("content-desc")])
+    return ", ".join(word for word in words if word)
+
+
 def main():
     """Presses it, or waits until it is gone."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -49,6 +59,7 @@ def main():
     parser.add_argument("serial")
     parser.add_argument("description")
     arguments = parser.parse_args()
+    screen = None
     deadline = time.monotonic() + SECONDS_TO_WAIT
     while time.monotonic() < deadline:
         screen = read_screen(arguments)
@@ -62,6 +73,7 @@ def main():
             return
         time.sleep(1)
     wish = "is still there" if arguments.until_gone else "is not there"
+    print(f"The phone's screen shows: {describe_screen(screen)}", file=sys.stderr)
     sys.exit(f"On the phone's screen, this {wish}: {arguments.description}")
 
 

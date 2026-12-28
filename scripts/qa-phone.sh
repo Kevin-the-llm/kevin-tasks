@@ -121,6 +121,9 @@ check_reminders() {
 
 # Ticks a task in the widget, while no part of the app itself runs.
 check_widget() {
+  # After the restart the lock screen covers all apps.
+  "$adb" -s "$phone_serial" shell input keyevent KEYCODE_WAKEUP
+  "$adb" -s "$phone_serial" shell wm dismiss-keyguard
   "$adb" -s "$phone_serial" shell appwidget grantbind --package "$app_id" --user 0
   "$adb" -s "$phone_serial" shell am start -W \
     -n "$app_id/.WidgetHostActivity" --es list_id demo-tasks
