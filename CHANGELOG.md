@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.6.0...v0.7.0) (2026-12-28)
+
+
+### Features
+
+* let a task with subtasks repeat ([#26](https://github.com/Kevin-the-llm/kevin-tasks/issues/26)) ([8ef57d8](https://github.com/Kevin-the-llm/kevin-tasks/commit/8ef57d8efe995384e905ed1f46802effd44cd0b5))
+
 ## [0.6.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.5.0...v0.6.0) (2026-12-28)
 
 
