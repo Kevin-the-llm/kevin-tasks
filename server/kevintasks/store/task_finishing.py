@@ -22,9 +22,10 @@ class TaskFinisher:
     """Changes whether tasks are finished. Each call returns every task that
     changed, or the task as it is when nothing did."""
 
-    def __init__(self, tasks, people):
+    def __init__(self, tasks, people, habitica_ticks):
         self.tasks = tasks
         self.people = people
+        self.habitica_ticks = habitica_ticks
 
     def complete(self, user_id, task_id, date, finished_at=None):
         """Finishes a task and its open subtasks at the same moment.
@@ -44,7 +45,7 @@ class TaskFinisher:
             if following_date is None:
                 return self._finish(user_id, task, completed_at)
             copies = self._leave_copies(user_id, task, following_date, completed_at)
-            return copies + self._start_next_date(user_id, task, following_date)
+            return copies + self.go_to_next_date(user_id, task, following_date)
 
     def _check_moment(self, finished_at):
         """Returns when a task was finished. A phone's clock can be wrong."""
@@ -66,7 +67,7 @@ class TaskFinisher:
     def _has_copy(self, user_id, task, date):
         """Returns whether a date was finished before, also when that was deleted."""
         try:
-            self.tasks.get_with_deleted(user_id, _name_copy(task, date))
+            self.tasks.get_with_deleted(user_id, name_copy(task, date))
         except NotFound:
             return False
         return True
@@ -82,7 +83,7 @@ class TaskFinisher:
             following_date = self._following_date(user_id, task)
             if following_date is None:
                 return self._finish(user_id, task, self.tasks.now())
-            return self._start_next_date(user_id, task, following_date)
+            return self.go_to_next_date(user_id, task, following_date)
 
     def _finish(self, user_id, task, completed_at):
         """Finishes a task itself, and its open subtasks."""
@@ -110,7 +111,7 @@ class TaskFinisher:
         date of the task. A subtask that was ticked before keeps its moment."""
         finished_task = dataclasses.replace(
             task,
-            id=_name_copy(task, task.date),
+            id=name_copy(task, task.date),
             rrule=None,
             repeat_start=None,
             completed_at=completed_at,
@@ -120,12 +121,13 @@ class TaskFinisher:
         for subtask in self.tasks.list_subtasks(task.id):
             finished_subtask = dataclasses.replace(
                 subtask,
-                id=_name_copy(subtask, task.date),
+                id=name_copy(subtask, task.date),
                 parent_id=copies[0].id,
                 completed_at=subtask.completed_at or completed_at,
                 series_id=subtask.id,
                 series_next_date=None)
             copies.append(self._save_copy(user_id, finished_subtask))
+        self.habitica_ticks.note_finished(user_id, task.id, copies[0])
         return copies
 
     def _save_copy(self, user_id, finished_copy):
@@ -149,7 +151,7 @@ class TaskFinisher:
         return self.tasks.save(
             user_id, dataclasses.replace(finished_copy, revision=old_copy.revision))
 
-    def _start_next_date(self, user_id, task, date):
+    def go_to_next_date(self, user_id, task, date):
         """Moves a repeating task along, and opens its subtasks for that date."""
         changed = [self._go_to_date(user_id, task, date)]
         for subtask in self.tasks.list_subtasks(task.id):
@@ -217,6 +219,6 @@ class TaskFinisher:
         return changed
 
 
-def _name_copy(task, date):
+def name_copy(task, date):
     """Returns the id of the finished copy for a date. It is the same each time."""
     return str(uuid.uuid5(uuid.UUID(task.id), date))

@@ -11,6 +11,7 @@ import time
 from ..logjson import hide_id, log
 from ..store.habitica_accounts import ASKS, LEAVING, ON, REFUSED, UNREACHABLE
 from . import HabiticaBusy, HabiticaDown, HabiticaInvalid, HabiticaNotFound, HabiticaRefused
+from .dailies import RoundOutdated
 from .mapping import ALIAS_START
 from .our_tasks import OurTasks
 from .round import Disconnected, SyncRound, TooManyMissing
@@ -140,8 +141,8 @@ class PersonSyncer:
             self.user_id, self.services.tasks, self.services.task_finisher, self.services.lists)
         time_zone = self.services.people.settings(self.user_id).time_zone
         return SyncRound(
-            account, self.services.habitica_client, self.accounts, self.links, ours, time_zone,
-            self._pause)
+            account, self.services.habitica_client, self.accounts, self.links,
+            self.services.habitica_ticks, ours, time_zone, self._pause)
 
     def _run_safely(self, work):
         """Does the work, and keeps why it stopped. Returns whether it is done."""
@@ -156,6 +157,9 @@ class PersonSyncer:
         except TooManyMissing as problem:
             self._keep_result(state=ASKS, missing_count=problem.count)
             result = "asks"
+        except RoundOutdated:
+            self.wake(wants_round=True)
+            result = "outdated"
         except Disconnected:
             result = "disconnected"
         except HabiticaBusy:

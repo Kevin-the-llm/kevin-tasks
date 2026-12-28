@@ -1,5 +1,7 @@
 """Reads what Habitica says about an account and its tasks."""
 
+from .days import read_day_start
+
 TODO = "todo"
 DAILY = "daily"
 
@@ -21,6 +23,7 @@ def read_profile(user):
     return {
         "username": login.get("username") or profile.get("name") or "Habitica",
         "last_cron": user.get("lastCron"),
+        "day_start": read_day_start(user),
         **read_stats(user.get("stats") or {}),
     }
 

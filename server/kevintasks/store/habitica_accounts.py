@@ -16,7 +16,7 @@ LEAVING = "leaving"
 # The fields that are kept sealed.
 SEALED_FIELDS = (
     "username", "level", "health", "experience", "gold", "missing_count", "missing_answer",
-    "not_copied")
+    "not_copied", "day_start")
 COLUMNS = ("state", "new_tasks_list_id", "linked_on", "last_cron", "last_sync_at")
 
 
@@ -36,6 +36,9 @@ class HabiticaAccount:
     health: float | None = None
     experience: float | None = None
     gold: float | None = None
+
+    # The hour that the player's day begins.
+    day_start: int = 0
 
     # What the person has to say something about, and what they said.
     missing_count: int = 0

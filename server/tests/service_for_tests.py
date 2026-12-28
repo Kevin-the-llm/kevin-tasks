@@ -21,6 +21,7 @@ from kevintasks.store.debug_reports import DebugReportStore
 from kevintasks.store.google_import import GoogleImporter
 from kevintasks.store.habitica_accounts import HabiticaAccountStore
 from kevintasks.store.habitica_links import HabiticaLinkStore
+from kevintasks.store.habitica_ticks import HabiticaTickStore
 from kevintasks.store.lists import ListStore
 from kevintasks.store.people import PeopleStore
 from kevintasks.store.task_finishing import TaskFinisher
@@ -82,6 +83,8 @@ class ServiceForTests:
         people = PeopleStore(self.database, changes, "Europe/Paris")
         lists = ListStore(self.database, changes)
         tasks = TaskStore(self.database, changes, lists)
+        habitica_accounts = HabiticaAccountStore(self.database, changes)
+        habitica_ticks = HabiticaTickStore(self.database, habitica_accounts, people)
         debug_folder = tempfile.TemporaryDirectory()
         test_case.addCleanup(debug_folder.cleanup)
         self.services = Services(
@@ -91,11 +94,12 @@ class ServiceForTests:
             lists=lists,
             tasks=tasks,
             task_mover=TaskMover(tasks),
-            task_finisher=TaskFinisher(tasks, people),
+            task_finisher=TaskFinisher(tasks, people, habitica_ticks),
             google=GoogleTasksClient(refuse_to_open),
             google_importer=GoogleImporter(self.database, lists, tasks),
-            habitica_accounts=HabiticaAccountStore(self.database, changes),
+            habitica_accounts=habitica_accounts,
             habitica_links=HabiticaLinkStore(self.database),
+            habitica_ticks=habitica_ticks,
             changes=changes,
             answers=AnswerStore(self.database),
             debug_reports=DebugReportStore(debug_folder.name),
