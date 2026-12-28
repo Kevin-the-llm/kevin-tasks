@@ -3,11 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'home_screen.dart';
 
-const appTitle = 'Kevin Template';
+const appTitle = 'Kevin Tasks';
 
-/// What the sign-in has to know about this app. Set serviceName once Kevin's
-/// server lists the app's own server.
-const signInSettings = SignInSettings(appName: appTitle);
+/// What the sign-in has to know about this app. Kevin's server lists the
+/// address of this app's own server under the name in serviceName.
+const signInSettings = SignInSettings(appName: appTitle, serviceName: 'tasks');
 
 /// The whole app: its theme, light and dark, and its first screen.
 class KevinApp extends StatelessWidget {
@@ -32,7 +32,7 @@ class KevinApp extends StatelessWidget {
   ThemeData _themeFor(Brightness brightness) {
     return ThemeData(
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF17616B),
+        seedColor: const Color(0xFF1D6B58),
         brightness: brightness,
       ),
       fontFamily: 'Nunito',

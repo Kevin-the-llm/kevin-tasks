@@ -1,4 +1,4 @@
-package io.github.kevin_the_llm.kevintemplate
+package io.github.kevin_the_llm.kevintasks
 
 import io.github.kevin_the_llm.signin.KevinActivity
 

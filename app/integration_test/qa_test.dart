@@ -4,8 +4,8 @@
 // Add each new screen as a step in main, in the order a person gets there.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kevintemplate/main.dart' as app;
-import 'package:kevintemplate/ui/app.dart';
+import 'package:kevintasks/main.dart' as app;
+import 'package:kevintasks/ui/app.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The words on the screen, so a failed run says where it stopped.

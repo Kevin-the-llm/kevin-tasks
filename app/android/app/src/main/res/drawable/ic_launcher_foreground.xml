@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All of it stays inside the 66dp circle that every launcher shows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The card. -->
+    <path
+        android:fillColor="#FFF6EC"
+        android:pathData="M38,31h30a8,8 0,0 1,8 8v30a8,8 0,0 1,-8 8h-30a8,8 0,0 1,-8 -8v-30a8,8 0,0 1,8 -8z" />
+    <!-- Kevin's octopus, with the same shape as in the other Kevin apps. -->
+    <group
+        android:translateX="34.6"
+        android:translateY="32.6"
+        android:scaleX="1.45"
+        android:scaleY="1.45">
+        <path
+            android:fillColor="#1D6B58"
+            android:pathData="M12,9m-6.6,0a6.6,6.6 0,1 1,13.2 0a6.6,6.6 0,1 1,-13.2 0" />
+        <path
+            android:fillColor="#1D6B58"
+            android:pathData="M12,14.6m-6.2,0a6.2,3.1 0,1 1,12.4 0a6.2,3.1 0,1 1,-12.4 0" />
+        <path
+            android:strokeColor="#1D6B58"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round"
+            android:pathData="M7.6,15.6Q5.6,19.4 2.9,18.7M10.3,16.6Q9.6,20.6 7.4,21.4M13.7,16.6Q14.4,20.6 16.6,21.4M16.4,15.6Q18.4,19.4 21.1,18.7" />
+        <path
+            android:fillColor="#FFF6EC"
+            android:pathData="M10.25,9.7m-1.15,0a1.15,1.45 0,1 1,2.3 0a1.15,1.45 0,1 1,-2.3 0M13.75,9.7m-1.15,0a1.15,1.45 0,1 1,2.3 0a1.15,1.45 0,1 1,-2.3 0" />
+    </group>
+    <!-- The tick, on a round badge with a rim in the background's colour. -->
+    <path
+        android:fillColor="#7FD1BA"
+        android:strokeColor="#1D6B58"
+        android:strokeWidth="3"
+        android:pathData="M69,69m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0" />
+    <path
+        android:strokeColor="#123F35"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M64.5,69.3l3.2,3.2l6,-6.6" />
+</vector>
