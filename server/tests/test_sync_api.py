@@ -142,6 +142,10 @@ class LiveTest(SyncTestCase):
         self.make_task(BREAD)
         self.assertEqual(self.read_event(self.open_live(self.cursor))[1], "event: changed")
 
+    def test_an_app_that_saw_another_store_is_told_at_once(self):
+        event = self.read_event(self.open_live(int(self.cursor) + 1000))
+        self.assertEqual(event[:2], [f"id: {self.cursor}", "event: changed"])
+
     def test_other_people_are_not_told(self):
         self.service.services.keepalive_seconds = 0.2
         response = self.open_live(token="sam")

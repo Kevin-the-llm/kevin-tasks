@@ -43,6 +43,9 @@ def get_sync(request):
         }
 
 
+BEFORE_ALL_CHANGES = -1
+
+
 class LiveConnections:
     """Counts each person's live connections, so one can't use up all threads."""
 
@@ -71,6 +74,10 @@ def get_live(request):
     seen = validate.last_event_id(request.headers.get("Last-Event-ID"))
     if seen is None:
         seen = services.changes.latest_for(user_id)
+    elif seen > services.changes.latest():
+        # It is from another store, like the one before a restore. Tells the app at
+        # once, so that it asks /v1/sync and starts again.
+        seen = BEFORE_ALL_CHANGES
     with services.live_connections.one_more(user_id):
         request.start_event_stream()
         while _still_has_login(request):
