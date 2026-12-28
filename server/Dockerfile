@@ -14,12 +14,11 @@ RUN pip install --no-cache-dir -r requirements.txt \
  && pip uninstall -y pip
 COPY kevintasks ./kevintasks
 
-# Pod Security "restricted": a fixed non-root user.
-RUN adduser -D -H -u 10001 kevintasks
+# Pod Security "restricted": a fixed non-root user, which can write only /data.
+RUN adduser -D -H -u 10001 kevintasks && mkdir /data && chown 10001:10001 /data
 USER 10001:10001
 
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PORT=8080
-EXPOSE 8080
+    PYTHONDONTWRITEBYTECODE=1
+EXPOSE 8080 9100
 CMD ["python", "-m", "kevintasks.main"]

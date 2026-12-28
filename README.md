@@ -9,8 +9,8 @@ phone where another Kevin app is signed in, it opens signed in, and signing out 
 out all of them ([kevin-shared-login](https://github.com/kevin-the-llm/kevin-shared-login)).
 
 **What works so far:** signing in, and the demo of an empty first screen. The server
-only answers its health check. Lists, tasks, reminders and the import from Google come
-next.
+checks logins and keeps settings in its encrypted store. Lists, tasks, reminders and the
+import from Google come next.
 
 What it protects, and what it can't, is in [docs/threat-model.md](docs/threat-model.md).
 
@@ -28,7 +28,26 @@ The sign-in screen and the login come from the `sign_in` package of
 kevin-shared-login. `signInSettings` in `app/lib/ui/app.dart` says what it has to know
 about this app.
 
-The web image passes sign-in calls at `/kevin/api/auth/` to Kevin's chat server:
+## Service settings
+
+Every setting is an environment variable.
+
+| Variable | Meaning |
+| --- | --- |
+| `KEVINTASKS_CHAT_URL` | LibreChat, to check logins. `https://`, or `http://` to a Service inside the cluster |
+| `KEVINTASKS_OWNERS` | Whole email addresses allowed to use the app, comma-separated. Empty lets nobody in |
+| `KEVINTASKS_STORE_KEY` | The store's encryption key. Make one with `python -m kevintasks.store.crypto` |
+| `KEVINTASKS_CA_FILE` | Optional: a CA file for LibreChat, if its certificate is not public |
+| `KEVINTASKS_DB` | The store's file, default `/data/kevintasks.db` |
+| `KEVINTASKS_TZ` | The time zone of people who never picked one, default `TZ`, then UTC |
+| `KEVINTASKS_DEBUG_DIR` | Where the app's debug reports are kept, default `debug-reports` next to the store's file |
+| `KEVINTASKS_VPN_NETS` | Your VPN's client networks, so the app can say how it connected |
+| `KEVINTASKS_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
+| `KEVINTASKS_PORT`, `KEVINTASKS_METRICS_PORT` | The API (8080) and Prometheus `/metrics` (9100). `/metrics` has no login: never publish 9100 |
+
+The web app and the API share one host. The ingress sends `/v1/` to the service and
+everything else to the web image. The web image passes sign-in calls at
+`/kevin/api/auth/` to Kevin's chat server:
 
 | Variable | Meaning |
 | --- | --- |
