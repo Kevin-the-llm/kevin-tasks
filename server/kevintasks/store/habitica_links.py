@@ -12,7 +12,8 @@ COLUMNS = (
 class HabiticaLink:
     """One To Do or Daily, and the task that it belongs to.
 
-    is_done says that both sides had it finished the last time. pending_score is set
+    is_done says that both sides had it finished the last time. For a Daily that is only
+    so until the next reset: done_at_cron is Habitica's lastCron then. pending_score is set
     from just before a tick goes out until we know that it arrived."""
 
     item_id: str
@@ -70,6 +71,7 @@ class HabiticaLinkStore:
     def remove(self, link):
         """Forgets that two tasks belong together."""
         self.database.execute("DELETE FROM habitica_links WHERE item_id = ?", (link.item_id,))
+        self.database.execute("DELETE FROM habitica_ticks WHERE series_id = ?", (link.item_id,))
 
     def _read(self, row):
         """Returns the HabiticaLink of a row."""

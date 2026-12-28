@@ -181,9 +181,8 @@ class FakeHabitica:
         for item in self.items.values():
             if item["type"] != "daily":
                 continue
-            missed_days = self._count_due_days(item, last_day)
-            if item["completed"] and is_due(item, last_day, self.zone):
-                missed_days -= 1
+            # A tick covers all days since the last time.
+            missed_days = 0 if item["completed"] else self._count_due_days(item, last_day)
             self.missed_count += missed_days
             self.stats["hp"] -= DAMAGE * missed_days
             item["completed"] = False

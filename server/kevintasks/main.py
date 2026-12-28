@@ -23,6 +23,7 @@ from .store.debug_reports import DebugReportStore
 from .store.google_import import GoogleImporter
 from .store.habitica_accounts import HabiticaAccountStore
 from .store.habitica_links import HabiticaLinkStore
+from .store.habitica_ticks import HabiticaTickStore
 from .store.lists import ListStore
 from .store.people import PeopleStore
 from .store.task_finishing import TaskFinisher
@@ -75,6 +76,8 @@ def make_services(environment):
     people = PeopleStore(database, changes, time_zone)
     lists = ListStore(database, changes)
     tasks = TaskStore(database, changes, lists)
+    habitica_accounts = HabiticaAccountStore(database, changes)
+    habitica_ticks = HabiticaTickStore(database, habitica_accounts, people)
     return Services(
         auth=auth,
         database=database,
@@ -82,11 +85,12 @@ def make_services(environment):
         lists=lists,
         tasks=tasks,
         task_mover=TaskMover(tasks),
-        task_finisher=TaskFinisher(tasks, people),
+        task_finisher=TaskFinisher(tasks, people, habitica_ticks),
         google=GoogleTasksClient(open_without_redirects()),
         google_importer=GoogleImporter(database, lists, tasks),
-        habitica_accounts=HabiticaAccountStore(database, changes),
+        habitica_accounts=habitica_accounts,
         habitica_links=HabiticaLinkStore(database),
+        habitica_ticks=habitica_ticks,
         habitica_client=make_habitica_client(environment),
         changes=changes,
         answers=AnswerStore(database),

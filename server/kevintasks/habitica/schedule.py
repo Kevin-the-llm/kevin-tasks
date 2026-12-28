@@ -101,6 +101,17 @@ def rule_from_daily(daily, start_date):
     return _write_rule("YEARLY", interval), start_date
 
 
+def explain_no_rule(daily):
+    """Returns why no rule fits a Daily, in words for the person."""
+    if daily["everyX"] == 0 or (daily["frequency"] == "weekly" and not _read_weekdays(daily)):
+        return "It never comes back in Habitica."
+    if daily["frequency"] == "monthly":
+        return "It repeats on several days of the month, which isn't possible here."
+    if daily["frequency"] == "weekly" and daily["everyX"] > 1:
+        return "It repeats on several weekdays but not every week, which isn't possible here."
+    return "It repeats in a way that isn't possible here."
+
+
 def _read_weekly_daily(daily, interval, start_date):
     """Returns the rule for some weekdays and its first date, or None."""
     weekday_codes = _read_weekdays(daily)

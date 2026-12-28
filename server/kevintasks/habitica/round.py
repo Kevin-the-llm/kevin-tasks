@@ -13,6 +13,8 @@ from ..store.habitica_links import HabiticaLink
 from ..store.problems import NotFound, Refused
 from . import HabiticaInvalid, HabiticaNotFound
 from .client import DOWN, UP
+from .dailies import DailySync, RoundOutdated
+from .days import read_habitica_day
 from .mapping import (
     ALIAS_START,
     LONGEST_TITLE,
@@ -20,10 +22,12 @@ from .mapping import (
     from_habitica,
     item_id_of,
     kind_of,
+    start_date_of,
     write_fields,
 )
 from .merge import agreed_after_sending, first_agreed, merge
-from .tasks import TODO, is_own_task, read_profile, read_stats
+from .schedule import explain_no_rule
+from .tasks import DAILY, TODO, is_own_task, read_profile, read_stats
 
 # Habitica asks for this between calls that no person waits for.
 SECONDS_BETWEEN_WRITES = 30
@@ -40,7 +44,8 @@ LONGEST_PAUSE_SECONDS = 25 * 24 * 60 * 60
 
 NO_ROOM = "There is no room for more tasks here."
 
-ALL_FIELDS = ("title", "notes", "day", "difficulty", "checklist")
+TODO_FIELDS = ("title", "notes", "day", "difficulty", "checklist")
+DAILY_FIELDS = ("title", "notes", "difficulty", "checklist")
 
 
 class TooManyMissing(Exception):
@@ -59,7 +64,7 @@ class SyncRound:
     """Works for one person. pause is called between the changes at Habitica that
     nobody waits for."""
 
-    def __init__(self, account, client, accounts, links, ours, time_zone, pause):
+    def __init__(self, account, client, accounts, links, ticks, ours, time_zone, pause):
         self.account = account
         self.client = client
         self.accounts = accounts
@@ -70,6 +75,8 @@ class SyncRound:
         self.database = links.database
         self.user_id = account.user_id
         self.login = account.login
+        self.dailies = DailySync(self, ticks)
+        self._day = None
 
         # What stays at Habitica only: a title and a reason for each.
         self.not_copied = []
@@ -101,7 +108,27 @@ class SyncRound:
     def _read_account(self):
         """Reads the stats, and keeps them for the app."""
         self.user = self.client.read_user(self.login)
+        self._day = self._read_day()
         self.accounts.change(self.user_id, **read_profile(self.user))
+
+    def _read_day(self):
+        """Returns the HabiticaDay that it is now, by what the account said."""
+        return read_habitica_day(self.user, self.ours.tasks.now(), self.time_zone)
+
+    @property
+    def day(self):
+        """The HabiticaDay when the round began."""
+        if self._day is None:
+            self._read_account()
+        return self._day
+
+    def check_day(self, reads_again=False):
+        """Stops the round when a tick would count for another day than when it began."""
+        day = self.day
+        if reads_again or day.is_reset_pending:
+            self.user = self.client.read_user(self.login)
+        if self._read_day() != day:
+            raise RoundOutdated()
 
     def _find_items(self, items):
         """Returns each link with its item as Habitica has it, or None when it is gone.
@@ -140,8 +167,9 @@ class SyncRound:
 
     def _check_missing(self, found):
         """Stops when a lot was deleted at Habitica, like when an account is reset."""
-        open_links = [link for link, _item in found if not link.is_done]
-        missing_count = len([link for link, item in found if item is None and not link.is_done])
+        open_links = [link for link, _item in found if link.kind == DAILY or not link.is_done]
+        missing_items = [item for link, item in found if link in open_links and item is None]
+        missing_count = len(missing_items)
         if missing_count > MOST_MISSING and missing_count > len(open_links) / 2:
             raise TooManyMissing(missing_count)
 
@@ -173,6 +201,8 @@ class SyncRound:
         if item is None:
             self._handle_deleted(link, task)
             return False
+        if link.kind == DAILY:
+            return self.dailies.sync(link, item)
         if item["completed"]:
             return self._sync_finished_item(link, item, task)
         if task.completed_at is not None and link.is_done:
@@ -182,17 +212,23 @@ class SyncRound:
         elif link.is_done:
             # It was reopened on both sides.
             link = self.links.change(link, is_done=False)
-        has_sent = self._sync_fields(link, item)
+        has_sent = self.sync_fields(link, item)
         task = self._find_task(link)
         if task is not None and task.completed_at is not None:
-            self._score(self.links.find(link.item_id), UP)
+            self.score(self.links.find(link.item_id), UP)
             has_sent = True
         return has_sent
 
     def _find_task(self, link):
-        """Returns our side of a link, or None when it has no place at Habitica."""
+        """Returns our side of a link, or None when that isn't at Habitica any more.
+
+        A repeating task that is no Daily has a To Do for each date. A date that is over
+        has a finished copy, or none when it was skipped."""
+        copy = self.ours.find(link.item_id)
+        if copy is not None and link.item_id != link.task_id:
+            return copy
         task = self.ours.find(link.task_id)
-        if task is None or task.rrule is not None:
+        if task is None or kind_of(task) != link.kind or item_id_of(task) != link.item_id:
             return None
         return task
 
@@ -206,9 +242,9 @@ class SyncRound:
         return self.links.change(link, is_done=is_done, pending_score=None)
 
     def _delete_at_habitica(self, link, item):
-        """Deletes an open To Do whose task is gone here, or turned off. Returns whether
-        there was one."""
-        has_item = item is not None and not item["completed"]
+        """Deletes a To Do or Daily whose task is gone here, or turned off. A finished To
+        Do stays. Returns whether there was one to delete."""
+        has_item = item is not None and (link.kind == DAILY or not item["completed"])
         if has_item:
             try:
                 self.client.delete_task(self.login, link.habitica_id)
@@ -218,11 +254,17 @@ class SyncRound:
         return has_item
 
     def _handle_deleted(self, link, task):
-        """Follows what happened to a To Do that is gone from Habitica."""
+        """Follows what happened to a To Do or Daily that is gone from Habitica."""
         with self.database.transaction():
             self.links.remove(link)
             is_deleted_there = self.account.missing_answer == "delete" or not self._was_away_long()
-            if not link.is_done and is_deleted_there:
+            is_open_there = link.kind == DAILY or not link.is_done
+            if not is_open_there or not is_deleted_there:
+                return
+            if link.kind == TODO and task.rrule is not None:
+                # It was the To Do of one date.
+                self.ours.skip(task)
+            else:
                 self.ours.delete(task)
         # Without its link, a task that is still open is sent again.
 
@@ -240,8 +282,8 @@ class SyncRound:
             return False
         if link.is_done:
             # The person opened it again here.
-            self._score(link, DOWN)
-            self._sync_fields(self.links.find(link.item_id), {**item, "completed": False})
+            self.score(link, DOWN)
+            self.sync_fields(self.links.find(link.item_id), {**item, "completed": False})
             return True
         with self.database.transaction():
             link = self._take_changes(link, item)
@@ -255,48 +297,91 @@ class SyncRound:
             self.links.change(link, is_done=False)
             self.ours.reopen(task)
 
-    def _sync_fields(self, link, item):
+    def sync_fields(self, link, item):
         """Merges what a task says, and writes it on both sides. Returns whether
         anything went to Habitica."""
-        ours = self.ours.read_shared(self._find_task(link))
-        has_changes = self._find_changes_for_habitica(link, ours, item)
-        if has_changes:
+        task = self._find_task(link)
+        fields, _sent = self._find_changes_for_habitica(link, task, item)
+        if fields:
             # It may have changed since the round began.
             item = self.client.read_task(self.login, link.habitica_id)
-        sent = self._find_changes_for_habitica(link, ours, item)
-        if sent:
-            in_habitica = from_habitica(item, self.time_zone)
-            fields = write_fields(dataclasses.replace(in_habitica, **sent), sent, self.time_zone)
+        fields, sent = self._find_changes_for_habitica(link, task, item)
+        if fields:
+            agreed, ours, _theirs = self._compare(link, task, item)
             item = self.client.change_task(self.login, link.habitica_id, fields)
-            agreed = agreed_after_sending(link.agreed or first_agreed(in_habitica), ours, sent)
-            link = dataclasses.replace(link, agreed=agreed)
+            link = dataclasses.replace(link, agreed=agreed_after_sending(agreed, ours, sent))
+            if link.kind == DAILY:
+                # The start that we gave it is no change by the person.
+                day = from_habitica(item, self.time_zone).day
+                link = dataclasses.replace(link, agreed=dataclasses.replace(link.agreed, day=day))
         with self.database.transaction():
             self._take_changes(link, item)
-        return bool(sent)
+        return bool(fields)
 
-    def _find_changes_for_habitica(self, link, ours, item):
-        """Returns the shared fields that have another value here than at Habitica, and
-        that win."""
-        in_habitica = from_habitica(item, self.time_zone)
-        _for_kevin, for_habitica, _agreed = merge(link.agreed, ours, in_habitica)
-        return for_habitica
+    def _compare(self, link, task, item):
+        """Returns what both sides agreed on, ours, and theirs, as SharedFields."""
+        if link.kind == DAILY:
+            return self.dailies.compare(link, task, item)
+        theirs = from_habitica(item, self.time_zone)
+        agreed = link.agreed or first_agreed(theirs)
+        if task.rrule is not None:
+            # Our rule says the day. Another one at Habitica is put back.
+            agreed = dataclasses.replace(agreed, day=theirs.day)
+        return agreed, self.ours.read_shared(task), theirs
+
+    def _find_changes_for_habitica(self, link, task, item):
+        """Returns the values that differ here and win: under Habitica's names, and as
+        shared fields."""
+        agreed, ours, theirs = self._compare(link, task, item)
+        _for_kevin, sent, _agreed = merge(agreed, ours, theirs)
+        names = [name for name in sent if name != "schedule"]
+        fields = write_fields(dataclasses.replace(theirs, **sent), names, self.time_zone)
+        if link.kind == DAILY:
+            is_same_schedule = ours.schedule == theirs.schedule
+            has_new_start = is_same_schedule and self.dailies.has_new_start(link, task, theirs)
+            if "schedule" in sent or has_new_start:
+                fields |= self.dailies.write_changed_schedule(link, task)
+        return fields, sent
 
     def _take_changes(self, link, item):
         """Writes to our store what Habitica changed, and what both sides now have.
         Returns the link."""
         task = self._find_task(link)
-        in_habitica = from_habitica(item, self.time_zone)
         if task is None:
             return link
-        for_kevin, _for_habitica, _agreed = merge(link.agreed, self.ours.read_shared(task), in_habitica)
+        agreed, ours, theirs = self._compare(link, task, item)
+        for_kevin, _for_habitica, _agreed = merge(agreed, ours, theirs)
         if for_kevin:
             self.ours.change(task, for_kevin)
         # What the person changed here a moment ago differs from this, so it is sent
         # the next time.
-        return self.links.change(link, agreed=in_habitica)
+        agreed = theirs
+        if link.kind == DAILY:
+            if "schedule" in for_kevin:
+                self.dailies.follow_schedule(link, item)
+            else:
+                self.dailies.follow_start(link, theirs)
+            agreed = self.dailies.keep_agreed(link, theirs)
+        return self.links.change(link, agreed=agreed)
 
-    def _score(self, link, direction):
-        """Ticks a To Do, or takes the tick back."""
+    def take_checklist(self, link, task, item):
+        """Takes over the checklist of a Daily, before the date that it is for is
+        finished."""
+        agreed, ours, theirs = self._compare(link, task, item)
+        for_kevin, _for_habitica, _agreed = merge(agreed, ours, theirs)
+        if "checklist" in for_kevin:
+            self.ours.change(task, {"checklist": for_kevin["checklist"]})
+
+    def start_date_of(self, item):
+        """Returns the day that a Daily counts from, where the person is."""
+        return start_date_of(item, self.time_zone)
+
+    def leave_out(self, item, reason):
+        """Lists an item that stays at Habitica only."""
+        self.not_copied.append({"title": _title_of(item), "reason": reason})
+
+    def score(self, link, direction):
+        """Ticks a To Do or Daily, or takes the tick back."""
         link = self.links.change(link, pending_score=direction)
         stats = self.client.score_task(self.login, link.habitica_id, direction)
         with self.database.transaction():
@@ -334,32 +419,28 @@ class SyncRound:
         linked_ids = {link.item_id for link in self.links.everything(self.user_id)}
         unlinked = []
         for task in self.ours.tasks.list_open_for_habitica(self.user_id):
-            if self._can_send(task) and item_id_of(task) not in linked_ids:
+            if item_id_of(task) not in linked_ids:
                 unlinked.append(task)
         return unlinked
-
-    def _can_send(self, task):
-        """Returns whether this version knows what to do with a task."""
-        return task.rrule is None
 
     def _list_unlinked_items(self, items):
         """Returns the open items at Habitica that we don't have."""
         linked_ids = {link.habitica_id for link in self.links.everything(self.user_id)}
         unlinked = []
         for item in items.values():
-            if self._can_take(item) and item["id"] not in linked_ids:
-                unlinked.append(item)
+            if item["id"] in linked_ids:
+                continue
+            if item["type"] == DAILY and from_habitica(item, self.time_zone).schedule is None:
+                self.leave_out(item, explain_no_rule(item))
+                continue
+            unlinked.append(item)
         return unlinked
-
-    def _can_take(self, item):
-        """Returns whether this version knows what to do with an item."""
-        return item["type"] == TODO and not item["completed"]
 
     def _link(self, task, item):
         """Remembers that a task and an item belong together."""
         return self.links.save(HabiticaLink(
             item_id=item_id_of(task), user_id=self.user_id, task_id=task.id, habitica_id=item["id"],
-            kind=item["type"]))
+            kind=item["type"], done_at_cron=self.day.last_cron if item["type"] == DAILY else None))
 
     def _add_from_habitica(self, new_items):
         """Makes a task for each new item at Habitica."""
@@ -374,30 +455,37 @@ class SyncRound:
             try:
                 self._add_ours(item)
             except Refused:
-                self.not_copied.append({"title": _title_of(item), "reason": NO_ROOM})
+                self.leave_out(item, NO_ROOM)
 
     def _find_task_by_alias(self, item):
         """Returns the task that an item was made for, or None."""
         alias = item.get("alias") or ""
-        if not alias.startswith(ALIAS_START):
-            return None
-        return self._find_task_by_item_id(alias.removeprefix(ALIAS_START))
+        for task in self._list_unlinked_tasks():
+            if alias == alias_of(task) and item["type"] == kind_of(task):
+                return task
+        return self._find_finished_by_alias(item, alias)
 
-    def _find_task_by_item_id(self, item_id):
-        """Returns the task that has this id at Habitica, or None."""
-        task = self.ours.find(item_id)
-        if task is None or not self._can_send(task):
-            return None
-        return task
+    def _find_finished_by_alias(self, item, alias):
+        """Returns a finished task that an open To Do was made for, or None."""
+        task = self.ours.find(alias.removeprefix(ALIAS_START))
+        is_same = task is not None and alias == alias_of(task) and item["type"] == kind_of(task)
+        return task if is_same and task.completed_at is not None else None
 
     def _add_ours(self, item):
         """Makes a task for an item from Habitica."""
         shared = from_habitica(item, self.time_zone)
+        # What is done today at Habitica comes here with its next date.
+        is_done = item["type"] == DAILY and item["completed"]
+        ours, rule = shared, None
+        if item["type"] == DAILY:
+            rule = shared.schedule.rule
+            ours = dataclasses.replace(shared, day=self.dailies.find_first_date(shared, is_done))
         with self.database.transaction():
             list_id = self.accounts.find(self.user_id).new_tasks_list_id
-            task = self.ours.add(item["id"], shared, list_id)
-            link = self._link(task, item)
-            self.links.change(link, agreed=shared)
+            task = self.ours.add(item["id"], ours, list_id, rule)
+            link = self.links.change(self._link(task, item), is_done=is_done)
+            agreed = shared if rule is None else self.dailies.keep_agreed(link, shared)
+            self.links.change(link, agreed=agreed)
 
     def _add_to_habitica(self):
         """Makes an item for each new task of ours."""
@@ -439,14 +527,19 @@ class SyncRound:
     def _write_new_item(self, task):
         """Returns a task as Habitica makes one."""
         shared = self.ours.read_shared(task)
-        return {
-            "type": kind_of(task), "alias": alias_of(task),
-            **write_fields(shared, ALL_FIELDS, self.time_zone)}
+        fields = {"type": kind_of(task), "alias": alias_of(task)}
+        if fields["type"] == DAILY:
+            fields |= write_fields(shared, DAILY_FIELDS, self.time_zone)
+            return fields | self.dailies.write_schedule(task, self.day.today)
+        return fields | write_fields(shared, TODO_FIELDS, self.time_zone)
 
     def _remember_sent(self, task, item):
         """Links a task with the item that was just made for it."""
         link = self._link(task, item)
         self.links.change(link, agreed=from_habitica(item, self.time_zone))
+        if link.kind == DAILY:
+            # Dates before the start of the Daily are over.
+            self.sync_link(self.links.find(link.item_id), item)
 
     def _link_by_alias(self, task):
         """Links a task with an item that we made for it earlier. Any other problem of
@@ -457,19 +550,25 @@ class SyncRound:
             return
         link = self._link(task, item)
         # It is open here, so a finished one was opened again.
-        link = self.links.change(link, is_done=item["completed"])
+        link = self.links.change(link, is_done=item["completed"] and item["type"] == TODO)
         self.sync_link(link, item)
 
     def send_recent(self, task_ids):
         """Sends what the person changed a moment ago, without reading the rest."""
-        for task_id in task_ids:
-            root_id = self._find_root_id(task_id)
-            links = self.links.list_for_task(self.user_id, root_id)
-            for link in links:
+        root_ids = {self._find_root_id(task_id) for task_id in task_ids}
+        for root_id in sorted(root_ids):
+            for link in self._find_links(root_id):
                 if self._has_news(link):
                     self.sync_link(link, self._read_item(link))
-            if not links:
-                self._send_new_task(root_id)
+            self._send_new_task(root_id)
+
+    def _find_links(self, root_id):
+        """Returns the links of a task. One that was a date of a repeating task has its own."""
+        links = self.links.list_for_task(self.user_id, root_id)
+        own_link = self.links.find(root_id)
+        if own_link is not None and own_link not in links:
+            links.append(own_link)
+        return links
 
     def _has_news(self, link):
         """Returns whether our side of a link differs from what both sides had. What the
@@ -477,21 +576,28 @@ class SyncRound:
         task = self._find_task(link)
         if task is None or link.pending_score is not None:
             return True
+        if link.kind == DAILY:
+            return self.dailies.has_news(link, task)
         is_finished = task.completed_at is not None
         return is_finished != link.is_done or self.ours.read_shared(task) != link.agreed
 
     def _find_root_id(self, task_id):
-        """Returns the id of a task's parent, or its own."""
+        """Returns the id of the task that has the link: the parent of a subtask, and the
+        repeating task that a copy came from."""
         try:
             task = self.ours.tasks.get_with_deleted(self.user_id, task_id)
+            if task.parent_id is not None:
+                task = self.ours.tasks.get_with_deleted(self.user_id, task.parent_id)
         except NotFound:
             return task_id
-        return task.parent_id or task.id
+        return task.series_id or task.id
 
     def _send_new_task(self, task_id):
         """Makes the item for a task that Habitica doesn't have yet."""
         task = self.ours.find(task_id)
-        if task is not None and task.completed_at is None and self._can_send(task):
+        if task is None or task.completed_at is not None:
+            return
+        if self.links.find(item_id_of(task)) is None:
             self.send_new_tasks([task])
 
 

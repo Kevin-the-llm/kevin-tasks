@@ -9,7 +9,14 @@ import uuid
 import zoneinfo
 
 from ..models import Task
-from .schedule import Schedule, daily_from_rule, schedule_of_daily, schedule_of_rule
+from .schedule import (
+    Schedule,
+    daily_from_rule,
+    first_date_from,
+    rule_from_daily,
+    schedule_of_daily,
+    schedule_of_rule,
+)
 from .tasks import DAILY, TODO
 
 LONGEST_TITLE = 1024
@@ -45,7 +52,7 @@ class SharedFields:
     difficulty: str = "easy"
     checklist: tuple = ()
 
-    # Only for a Daily.
+    # Only for a Daily. Its day is the first one that it is due.
     schedule: Schedule | None = None
 
 
@@ -83,7 +90,11 @@ def from_habitica(item, time_zone):
     if item["type"] == TODO:
         day = _read_day(item.get("date"), time_zone)
     else:
-        schedule = schedule_of_daily(item, start_date_of(item, time_zone))
+        start_date = start_date_of(item, time_zone)
+        schedule = schedule_of_daily(item, start_date)
+        if schedule is not None:
+            _rule, first_date = rule_from_daily(item, start_date)
+            day = first_date_from(schedule.rule, first_date, first_date).isoformat()
     return SharedFields(
         title=item["text"][:LONGEST_TITLE] or NO_TITLE,
         notes=(item.get("notes") or "")[:LONGEST_NOTES],

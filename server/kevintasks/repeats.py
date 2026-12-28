@@ -36,6 +36,13 @@ def next_date(rule, repeat_start, current_date, today):
     return occurrence.date()
 
 
+def latest_date(rule, repeat_start, last_date):
+    """Returns the last date by the rule until last_date, or None when it hasn't begun."""
+    occurrences = rrulestr(rule, dtstart=_midnight(repeat_start))
+    occurrence = occurrences.before(_midnight(last_date), inc=True)
+    return None if occurrence is None else occurrence.date()
+
+
 def _midnight(date):
     """Returns the start of a day. dateutil works with datetimes only."""
     return datetime.datetime.combine(date, datetime.time.min)

@@ -24,6 +24,7 @@ from ..store.debug_reports import DebugReportStore
 from ..store.google_import import GoogleImporter
 from ..store.habitica_accounts import HabiticaAccountStore
 from ..store.habitica_links import HabiticaLinkStore
+from ..store.habitica_ticks import HabiticaTickStore
 from ..store.lists import ListStore
 from ..store.people import PeopleStore
 from ..store.problems import NotFound, Refused
@@ -80,6 +81,7 @@ class Services:
     google_importer: GoogleImporter
     habitica_accounts: HabiticaAccountStore
     habitica_links: HabiticaLinkStore
+    habitica_ticks: HabiticaTickStore
     changes: ChangeStore
     answers: AnswerStore
     debug_reports: DebugReportStore

@@ -1,6 +1,7 @@
 """Tests for how a task maps to Habitica, and how edits are merged. The tables are
 those of the design."""
 
+import dataclasses
 import datetime
 import unittest
 
@@ -203,7 +204,8 @@ class MappingTest(unittest.TestCase):
         shared = to_habitica(task, [])
         self.assertEqual((kind_of(task), item_id_of(task), shared.day), ("daily", MILK, None))
         daily = {"type": "daily", "text": "Milk", **write_schedule(task, MONDAY, PARIS)}
-        self.assertEqual(from_habitica(daily, PARIS), shared)
+        in_habitica = from_habitica(daily, PARIS)
+        self.assertEqual(in_habitica, dataclasses.replace(shared, day="2027-01-04"))
 
     def test_other_repeating_tasks_have_a_to_do_for_each_date(self):
         task = self.make_task(

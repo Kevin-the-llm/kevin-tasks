@@ -9,6 +9,7 @@ import uuid
 from ..models import Task
 from ..store.positions import spread_out
 from ..store.problems import NotFound
+from ..store.task_finishing import name_copy
 from .mapping import NO_TITLE, day_field_of, item_id_of_subtask, to_habitica, write_day_change
 
 
@@ -39,8 +40,9 @@ class OurTasks:
         """Returns what Habitica should know of a task."""
         return to_habitica(task, self.tasks.list_subtasks(task.id))
 
-    def add(self, habitica_id, shared, list_id):
-        """Makes a task for a To Do from Habitica, and returns it.
+    def add(self, habitica_id, shared, list_id, rule=None):
+        """Makes a task for a To Do or Daily from Habitica, and returns it. With a rule,
+        the day is its first date.
 
         It gets Habitica's id. When we still have it, that one is returned. A deleted one
         stays deleted, because its old values would go to Habitica as changes."""
@@ -49,7 +51,7 @@ class OurTasks:
             return old_task
         new_task = Task(
             id=self._find_free_id(habitica_id), list_id=list_id, title=shared.title, notes=shared.notes,
-            date=shared.day, difficulty=shared.difficulty)
+            date=shared.day, difficulty=shared.difficulty, rrule=rule)
         task, _is_new = self.tasks.add(self.user_id, new_task)
         self._change_subtasks(task, shared.checklist)
         return task
@@ -129,8 +131,38 @@ class OurTasks:
         return dataclasses.replace(subtask, completed_at=completed_at)
 
     def finish(self, task):
-        """Finishes a task and its open subtasks."""
-        self.finisher.complete(self.user_id, task.id, task.date)
+        """Finishes a task and its open subtasks. Returns what is finished then: the task,
+        or the copy of a repeating one."""
+        return self.finisher.complete(self.user_id, task.id, task.date)[0]
+
+    def skip(self, task):
+        """Moves a repeating task to its next date without finishing it."""
+        self.finisher.skip(self.user_id, task.id, task.date)
+
+    def go_to_date(self, task, date):
+        """Moves a repeating task to a date of its rule."""
+        self.finisher.go_to_next_date(self.user_id, task, date.isoformat())
+
+    def change_rule(self, task, rule, date):
+        """Gives a repeating task another rule, and the first date by it."""
+        self.tasks.change(self.user_id, task.id, {"rrule": rule, "date": date.isoformat()})
+
+    def is_finished(self, copy_id):
+        """Returns whether something is a finished copy of a repeating task, also when it
+        was deleted. One that was opened again isn't."""
+        copy = self._find_with_deleted(copy_id)
+        return copy is not None and copy.completed_at is not None and copy.series_id is not None
+
+    def has_finished_date(self, task, date):
+        """Returns whether a date of a repeating task was finished."""
+        return self.is_finished(name_copy(task, date.isoformat()))
+
+    def reopen_by_id(self, copy_id):
+        """Opens the finished copy of a repeating task, unless it is gone."""
+        try:
+            self.finisher.reopen(self.user_id, copy_id)
+        except NotFound:
+            return
 
     def reopen(self, task):
         """Opens a finished task again."""
