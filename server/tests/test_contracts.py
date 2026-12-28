@@ -29,6 +29,8 @@ CALLS_WITHOUT_KEY = {
     ("/v1/google/import", "post"),
     # It changes nothing.
     ("/v1/habitica/check", "post"),
+    # The second connects the same account again.
+    ("/v1/habitica", "put"),
 }
 
 

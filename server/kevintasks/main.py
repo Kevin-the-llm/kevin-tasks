@@ -9,6 +9,8 @@ from .api.auth import LibreChatAuth, open_without_redirects, parse_owners
 from .api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from .api.server import Services, make_api_server, make_metrics_server
 from .google.client import GoogleTasksClient
+from .habitica.client import HabiticaClient
+from .habitica.pacer import Pacer
 from .housekeeping import Housekeeping
 from .logjson import log
 from .metrics import Registry
@@ -18,6 +20,7 @@ from .store.crypto import Keyring
 from .store.database import Database
 from .store.debug_reports import DebugReportStore
 from .store.google_import import GoogleImporter
+from .store.habitica_accounts import HabiticaAccountStore
 from .store.lists import ListStore
 from .store.people import PeopleStore
 from .store.task_finishing import TaskFinisher
@@ -52,6 +55,14 @@ def find_debug_folder(environment):
     return environment.get("KEVINTASKS_DEBUG_DIR") or store_folder / "debug-reports"
 
 
+def make_habitica_client(environment):
+    """Makes what asks Habitica. Without the setting, this home has no Habitica."""
+    maker = environment.get("KEVINTASKS_HABITICA_CLIENT")
+    if not maker:
+        return None
+    return HabiticaClient(open_without_redirects(), Pacer(), maker)
+
+
 def make_services(environment):
     """Makes everything the calls use, from the environment's settings."""
     auth = make_auth(environment)
@@ -72,6 +83,8 @@ def make_services(environment):
         task_finisher=TaskFinisher(tasks, people),
         google=GoogleTasksClient(open_without_redirects()),
         google_importer=GoogleImporter(database, lists, tasks),
+        habitica_accounts=HabiticaAccountStore(database, changes),
+        habitica_client=make_habitica_client(environment),
         changes=changes,
         answers=AnswerStore(database),
         debug_reports=DebugReportStore(find_debug_folder(environment)),

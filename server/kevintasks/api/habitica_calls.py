@@ -1,0 +1,184 @@
+"""The calls that connect Habitica.
+
+Without KEVINTASKS_HABITICA_CLIENT they all answer 404, and the app hides Habitica.
+"""
+
+from ..habitica import (
+    HabiticaBusy,
+    HabiticaDown,
+    HabiticaInvalid,
+    HabiticaLogin,
+    HabiticaNotFound,
+    HabiticaRefused,
+)
+from ..habitica.tasks import is_own_task, read_profile
+from ..store.habitica_accounts import ASKS, ON, HabiticaAccount
+from ..times import day_in_zone, format_seconds
+from . import validate
+from .errors import habitica_down, habitica_refused, not_found
+
+LOGIN_CHECKS = {"user_id": validate.app_made_id, "api_token": validate.app_made_id}
+CONNECT_CHECKS = {**LOGIN_CHECKS, "new_tasks_list_id": validate.app_made_id}
+CHANGE_CHECKS = {"new_tasks_list_id": validate.app_made_id}
+MISSING_CHECKS = {"action": validate.one_of(("delete", "send_again"))}
+DISCONNECT_CHECKS = {"deletes_in_habitica": validate.switch}
+
+NOT_CONNECTED = {
+    "state": "off",
+    "username": None,
+    "level": None,
+    "health": None,
+    "experience": None,
+    "gold": None,
+    "new_tasks_list_id": None,
+    "last_sync_at": None,
+    "missing_count": 0,
+    "not_copied": [],
+}
+
+
+def get_habitica(request):
+    """GET /v1/habitica"""
+    _check_is_on(request)
+    return 200, _account_json(request.services.habitica_accounts.find(request.person.id))
+
+
+def post_habitica_check(request):
+    """POST /v1/habitica/check"""
+    _check_is_on(request)
+    fields = validate.checked_fields(request.read_json(), LOGIN_CHECKS, required=LOGIN_CHECKS)
+    login = HabiticaLogin(fields["user_id"], fields["api_token"])
+    client = request.services.habitica_client.for_waiting_person()
+    profile = read_profile(_ask_habitica(client.read_user, login))
+    counts = {"todo": 0, "daily": 0}
+    for item in _ask_habitica(client.list_tasks, login):
+        if is_own_task(item):
+            counts[item["type"]] += 1
+    tasks = request.services.tasks.list_open_for_habitica(request.person.id)
+    repeating_count = len([task for task in tasks if task.rrule is not None])
+    return 200, {
+        "username": profile["username"],
+        "todo_count": counts["todo"],
+        "daily_count": counts["daily"],
+        "kevin_todo_count": len(tasks) - repeating_count,
+        "kevin_daily_count": repeating_count,
+    }
+
+
+def put_habitica(request):
+    """PUT /v1/habitica"""
+    _check_is_on(request)
+    fields = validate.checked_fields(request.read_json(), CONNECT_CHECKS, required=CONNECT_CHECKS)
+    login = HabiticaLogin(fields["user_id"], fields["api_token"])
+    client = request.services.habitica_client.for_waiting_person()
+    profile = read_profile(_ask_habitica(client.read_user, login))
+    with request.services.database.transaction():
+        _use_list(request, fields["new_tasks_list_id"])
+        account = _connect(request, login, fields["new_tasks_list_id"], profile)
+    return 200, _account_json(account)
+
+
+def _connect(request, login, new_tasks_list_id, profile):
+    """Keeps the login. For the account that was there before, the links stay."""
+    user_id = request.person.id
+    accounts = request.services.habitica_accounts
+    old_account = accounts.find(user_id)
+    if old_account is not None and old_account.login.user_id == login.user_id:
+        return accounts.change(
+            user_id, login=login, state=ON, new_tasks_list_id=new_tasks_list_id, **profile)
+    accounts.remove(user_id)
+    time_zone = request.services.people.settings(user_id).time_zone
+    today = day_in_zone(request.services.tasks.now(), time_zone)
+    account = HabiticaAccount(
+        user_id=user_id, login=login, state=ON, new_tasks_list_id=new_tasks_list_id,
+        linked_on=today.isoformat(), **profile)
+    accounts.save(account)
+    return account
+
+
+def patch_habitica(request):
+    """PATCH /v1/habitica"""
+    _check_is_on(request)
+    fields = validate.checked_fields(request.read_json(), CHANGE_CHECKS, required=CHANGE_CHECKS)
+    _find_account(request)
+    _use_list(request, fields["new_tasks_list_id"])
+    return 200, _account_json(
+        request.services.habitica_accounts.change(request.person.id, **fields))
+
+
+def _use_list(request, list_id):
+    """Lets a list take new tasks from Habitica. It then has to be in Habitica."""
+    task_list = request.services.lists.get(request.person.id, list_id)
+    if not task_list.is_in_habitica:
+        request.services.lists.change(request.person.id, list_id, {"is_in_habitica": True})
+
+
+def post_habitica_missing(request):
+    """POST /v1/habitica/missing"""
+    _check_is_on(request)
+    fields = validate.checked_fields(request.read_json(), MISSING_CHECKS, required=MISSING_CHECKS)
+    account = _find_account(request)
+    if account.state == ASKS:
+        account = request.services.habitica_accounts.change(
+            request.person.id, state=ON, missing_count=0, missing_answer=fields["action"])
+    return 200, _account_json(account)
+
+
+def delete_habitica(request):
+    """DELETE /v1/habitica"""
+    _check_is_on(request)
+    validate.checked_fields(request.read_json(), DISCONNECT_CHECKS, required=DISCONNECT_CHECKS)
+    request.services.habitica_accounts.remove(request.person.id)
+    return 200, {}
+
+
+def _check_is_on(request):
+    """Answers as if there were no such call when this home has no Habitica."""
+    if request.services.habitica_client is None:
+        raise not_found()
+
+
+def _find_account(request):
+    """Returns the person's account. Stops the call without one."""
+    account = request.services.habitica_accounts.find(request.person.id)
+    if account is None:
+        raise not_found()
+    return account
+
+
+def _ask_habitica(ask, *arguments):
+    """Calls the client, and turns its problems into answers for the app."""
+    try:
+        return ask(*arguments)
+    except HabiticaRefused:
+        raise habitica_refused() from None
+    except (HabiticaBusy, HabiticaDown, HabiticaInvalid, HabiticaNotFound):
+        raise habitica_down() from None
+
+
+def _account_json(account):
+    """Writes an account in the API's form, without the login."""
+    if account is None:
+        return NOT_CONNECTED
+    return {
+        "state": account.state,
+        "username": account.username,
+        "level": account.level,
+        "health": account.health,
+        "experience": account.experience,
+        "gold": account.gold,
+        "new_tasks_list_id": account.new_tasks_list_id,
+        "last_sync_at": format_seconds(account.last_sync_at),
+        "missing_count": account.missing_count,
+        "not_copied": list(account.not_copied),
+    }
+
+
+ROUTES = [
+    ("GET", "/v1/habitica", get_habitica),
+    ("PUT", "/v1/habitica", put_habitica),
+    ("PATCH", "/v1/habitica", patch_habitica),
+    ("DELETE", "/v1/habitica", delete_habitica),
+    ("POST", "/v1/habitica/check", post_habitica_check),
+    ("POST", "/v1/habitica/missing", post_habitica_missing),
+]
