@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 import yaml
-from openapi_schema_validator import OAS30Validator
+from openapi_schema_validator import OAS30Validator, oas30_format_checker
 from openapi_spec_validator import validate
 
 API_FOLDER = Path(__file__).resolve().parents[2] / "shared" / "api"
@@ -57,7 +57,8 @@ class ApiFileTest(unittest.TestCase):
                     "$ref": f"#/components/schemas/{example_file.stem}",
                     "components": self.spec["components"],
                 }
-                OAS30Validator(schema).validate(json.loads(example_file.read_text()))
+                validator = OAS30Validator(schema, format_checker=oas30_format_checker)
+                validator.validate(json.loads(example_file.read_text()))
 
     def test_every_answer_has_an_example(self):
         for path, method, operation in list_operations(self.spec):

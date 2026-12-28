@@ -469,7 +469,6 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Tasks"}
         "404": {$ref: "#/components/responses/Missing"}
-        "409": {$ref: "#/components/responses/Refused"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
@@ -479,7 +478,9 @@ paths:
     post:
       summary: Bring back a deleted task, with the subtasks that were deleted with it.
       description: >
-        A subtask can only come back while its parent is there. A task that is not
+        A subtask can only come back while its parent is there: without it the
+        answer is 404. It is 409 with too_deep or repeats_with_subtasks when the
+        parent has become a subtask or a repeating task since. A task that is not
         deleted is answered as it is.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
