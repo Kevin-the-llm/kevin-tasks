@@ -1,0 +1,183 @@
+// The real TasksApi: HTTPS to the tasks service with Kevin's login.
+import 'dart:convert';
+
+import 'package:kevin_sign_in/kevin_sign_in.dart';
+
+import 'app_log.dart';
+import 'days.dart';
+import 'debug_report.dart';
+import 'models.dart';
+import 'tasks_api.dart';
+
+class HttpTasksApi implements TasksApi {
+  HttpTasksApi(this.session);
+
+  final KevinSession session;
+
+  @override
+  Future<Person> me() async {
+    final answer = await _call('GET', '/v1/me', (answer) => answer['user']);
+    return Person.fromJson(answer as Map<String, Object?>);
+  }
+
+  @override
+  Future<Connection> connection() => _call('GET', '/v1/connection', Connection.fromJson);
+
+  @override
+  Future<TaskSettings> changeSettings(Map<String, Object?> fields) =>
+      _call('PUT', '/v1/settings', TaskSettings.fromJson, body: fields);
+
+  @override
+  Future<List<String>> zones() =>
+      _call('GET', '/v1/zones', (answer) => (answer['zones'] as List).cast<String>().toList());
+
+  @override
+  Future<Changes> sync(String? cursor) {
+    final since = cursor == null ? '' : '?cursor=$cursor';
+    return _call('GET', '/v1/sync$since', Changes.fromJson);
+  }
+
+  @override
+  OpenLive get openLive => _openLive;
+
+  Future<HomeStream> _openLive(String? lastId) =>
+      session.openStream('/v1/live', headers: {'Last-Event-ID': ?lastId});
+
+  @override
+  Future<TaskList> addList(Map<String, Object?> fields, {required String key}) =>
+      _call('POST', '/v1/lists', TaskList.fromJson, body: fields, key: key);
+
+  @override
+  Future<TaskList> changeList(String listId, Map<String, Object?> fields, {required String key}) =>
+      _call('PATCH', '/v1/lists/$listId', TaskList.fromJson, body: fields, key: key);
+
+  @override
+  Future<TaskList> moveList(String listId, String? previousId, {required String key}) => _call(
+    'POST',
+    '/v1/lists/$listId/move',
+    TaskList.fromJson,
+    body: {'previous_id': previousId},
+    key: key,
+  );
+
+  @override
+  Future<void> deleteList(String listId, {required String key}) =>
+      _call('DELETE', '/v1/lists/$listId', (_) {}, key: key);
+
+  @override
+  Future<int> clearCompleted(String listId, {required String key}) => _call(
+    'POST',
+    '/v1/lists/$listId/clear-completed',
+    (answer) => answer['deleted_count'] as int,
+    key: key,
+  );
+
+  @override
+  Future<Task> addTask(Map<String, Object?> fields, {required String key}) =>
+      _call('POST', '/v1/tasks', Task.fromJson, body: fields, key: key);
+
+  @override
+  Future<Task> changeTask(String taskId, Map<String, Object?> fields, {required String key}) =>
+      _call('PATCH', '/v1/tasks/$taskId', Task.fromJson, body: fields, key: key);
+
+  @override
+  Future<Task> moveTask(String taskId, TaskPlace place, {required String key}) =>
+      _call('POST', '/v1/tasks/$taskId/move', Task.fromJson, body: place.toJson(), key: key);
+
+  @override
+  Future<List<Task>> completeTask(String taskId, DateTime? date, {required String key}) =>
+      _changeTasks(taskId, 'complete', key, body: _onDate(date));
+
+  @override
+  Future<List<Task>> skipTask(String taskId, DateTime date, {required String key}) =>
+      _changeTasks(taskId, 'skip', key, body: _onDate(date));
+
+  @override
+  Future<List<Task>> reopenTask(String taskId, {required String key}) =>
+      _changeTasks(taskId, 'reopen', key);
+
+  @override
+  Future<List<Task>> restoreTask(String taskId, {required String key}) =>
+      _changeTasks(taskId, 'restore', key);
+
+  Map<String, Object?> _onDate(DateTime? date) => {'date': date == null ? null : writeDay(date)};
+
+  Future<List<Task>> _changeTasks(String taskId, String action, String key, {Object? body}) =>
+      _call('POST', '/v1/tasks/$taskId/$action', _readTasks, body: body, key: key);
+
+  List<Task> _readTasks(Map<String, Object?> answer) => readList(answer['tasks'], Task.fromJson);
+
+  @override
+  Future<void> deleteTask(String taskId, {required String key}) =>
+      _call('DELETE', '/v1/tasks/$taskId', (_) {}, key: key);
+
+  @override
+  Future<CompletedPage> completed(String listId, {String? before}) {
+    final query = Uri(queryParameters: {'list_id': listId, 'before': ?before}).query;
+    return _call('GET', '/v1/completed?$query', CompletedPage.fromJson);
+  }
+
+  @override
+  Future<void> sendDebugReport(NewDebugReport report) =>
+      _call('POST', '/v1/debug-reports', (_) {}, body: report.toJson());
+
+  /// Makes one call and reads its JSON answer with [read].
+  Future<T> _call<T>(
+    String method,
+    String path,
+    T Function(Map<String, Object?>) read, {
+    Object? body,
+    String? key,
+  }) async {
+    final response = await _send(method, path, body, key);
+    final answer = _readAnswer(response);
+    const notReadable = TasksRefused(
+      "This app and the tasks server don't fit together. Update both.",
+    );
+    try {
+      return read(answer);
+    } on TypeError {
+      // A field is missing or of another type, in a much older or newer server.
+      throw notReadable;
+    } on FormatException {
+      // The same for a day or a moment.
+      throw notReadable;
+    }
+  }
+
+  Future<HomeResponse> _send(String method, String path, Object? body, String? key) async {
+    // Without what follows, which can be an id.
+    final facts = {'method': method, 'path': '/${Uri.parse(path).pathSegments.take(2).join('/')}'};
+    try {
+      final response = await session.send(
+        method,
+        path,
+        body: body,
+        headers: {'Accept': 'application/json', 'Idempotency-Key': ?key},
+      );
+      logEvent('call', {...facts, 'status': response.status});
+      return response;
+    } on NotHome catch (error) {
+      logEvent('call', {...facts, 'failed': error.runtimeType});
+      rethrow;
+    }
+  }
+
+  Map<String, Object?> _readAnswer(HomeResponse response) {
+    final Object? answer;
+    try {
+      answer = jsonDecode(response.body);
+    } on FormatException {
+      // Not the tasks service: a proxy's or a sign-in page's HTML.
+      throw const NotHome();
+    }
+    if (answer is! Map<String, Object?>) throw const NotHome();
+    if (response.status < 400) return answer;
+    throw TasksRefused(
+      answer['error'] as String? ?? "That didn't work. Try again.",
+      code: answer['code'] as String?,
+      isTemporary: response.status >= 500,
+      isMissing: response.status == 404,
+    );
+  }
+}

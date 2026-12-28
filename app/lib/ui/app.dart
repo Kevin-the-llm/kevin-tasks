@@ -31,10 +31,7 @@ class KevinApp extends StatelessWidget {
 
   ThemeData _themeFor(Brightness brightness) {
     return ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF1D6B58),
-        brightness: brightness,
-      ),
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1D6B58), brightness: brightness),
       fontFamily: 'Nunito',
     );
   }

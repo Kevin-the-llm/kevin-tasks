@@ -1,0 +1,47 @@
+// The demo's lists and tasks: two lists, a subtask, a repeating task, a deadline
+// and a star.
+import 'days.dart';
+import 'models.dart';
+
+const demoTimeZone = 'Europe/Paris';
+
+const _tasks = 'demo-tasks';
+const _groceries = 'demo-groceries';
+
+const demoLists = [
+  TaskList(id: _tasks, title: 'My Tasks', position: 1024, isDefault: true),
+  TaskList(id: _groceries, title: 'Groceries', position: 2048),
+];
+
+/// The tasks around [today], the last one first, because a new one goes on top.
+List<Map<String, Object?>> demoTasksAround(DateTime today) => [
+  {'id': 'demo-butter', 'list_id': _groceries, 'title': 'Butter'},
+  {'id': 'demo-apples', 'list_id': _groceries, 'title': 'Apples', 'notes': 'The sour ones'},
+  {
+    'id': 'demo-form',
+    'list_id': _tasks,
+    'title': 'Send the school form',
+    'date': writeDay(addDays(today, -1)),
+  },
+  {
+    'id': 'demo-trip',
+    'list_id': _tasks,
+    'title': 'Plan the trip to Lyon',
+    'notes': 'Trains are cheaper before Friday.',
+    'links': [
+      {'url': 'https://example.com/trains', 'title': 'Trains'},
+    ],
+    'deadline': writeDay(addDays(today, 5)),
+    'starred': true,
+  },
+  {'id': 'demo-hotel', 'list_id': _tasks, 'parent_id': 'demo-trip', 'title': 'Choose a hotel'},
+  {'id': 'demo-tickets', 'list_id': _tasks, 'parent_id': 'demo-trip', 'title': 'Book the train'},
+  {
+    'id': 'demo-plants',
+    'list_id': _tasks,
+    'title': 'Water the plants',
+    'date': writeDay(today),
+    'time': '18:00',
+    'rrule': 'FREQ=DAILY;INTERVAL=3',
+  },
+];
