@@ -166,11 +166,11 @@ void main() {
     expect(home.book.findTask('demo-form')!.rrule, 'FREQ=WEEKLY;BYDAY=WE');
   });
 
-  testWidgets('a repeating task hides what it can not have, and can be skipped', (tester) async {
+  testWidgets('a repeating task hides the deadline, and can be skipped', (tester) async {
     final home = await _open(tester, 'Water the plants');
     expect(find.text('Deadline'), findsNothing);
-    expect(find.text('Add a subtask'), findsNothing);
-    expect(find.text("A repeating task can't have subtasks or a deadline."), findsOneWidget);
+    expect(find.text('Add a subtask'), findsOneWidget);
+    expect(find.text("A repeating task can't have a deadline."), findsOneWidget);
     expect(find.byTooltip('Remove date'), findsNothing);
 
     await tapOn(tester, find.text('Skip this time'));
@@ -180,14 +180,19 @@ void main() {
 
     await _pickRepeat(tester, "Doesn't repeat");
     expect(find.text('Deadline'), findsOneWidget);
-    expect(find.text('Add a subtask'), findsOneWidget);
     expect(find.text('Skip this time'), findsNothing);
   });
 
-  testWidgets('a task with subtasks can not repeat, and says why', (tester) async {
-    await _open(tester, 'Plan the trip to Lyon');
-    expect(find.text('Repeat'), findsNothing);
-    expect(find.text("A task with subtasks can't repeat."), findsOneWidget);
+  testWidgets('a task with subtasks can repeat, and opens them again', (tester) async {
+    final home = await _open(tester, 'Plan the trip to Lyon');
+    await tapOn(tester, find.byTooltip('Remove deadline'));
+    await _pickRepeat(tester, 'Every day');
+    await tapOn(tester, find.byTooltip('Complete Book the train'));
+    expect(find.byTooltip('Reopen Book the train'), findsOneWidget);
+
+    await tapOn(tester, find.text('Skip this time'));
+    expect(find.byTooltip('Complete Book the train'), findsOneWidget);
+    expect(home.book.findTask('demo-trip')!.isRepeating, isTrue);
   });
 
   testWidgets('a task with a deadline can not repeat, and says why', (tester) async {
@@ -306,16 +311,6 @@ void main() {
       atHome: {'deadline': '2027-01-11'},
       change: (WidgetTester tester) => _pickRepeat(tester, 'Every day'),
       words: "A repeating task can't have a deadline.",
-    ),
-    'repeats_with_subtasks': (
-      taskId: 'demo-form',
-      atHome: {'rrule': 'FREQ=DAILY'},
-      change: (WidgetTester tester) async {
-        await tapOn(tester, find.text('Add a subtask'));
-        await _type(tester, 'New subtask', 'Find a pen');
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-      },
-      words: "A repeating task can't have subtasks.",
     ),
   };
   refusals.forEach((code, refusal) {

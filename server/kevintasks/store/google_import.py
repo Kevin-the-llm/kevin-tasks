@@ -107,7 +107,7 @@ class GoogleImporter:
             parent = self.tasks.get(user_id, parent_id)
         except NotFound:
             return False
-        if parent.list_id != task.list_id or parent.parent_id is not None or parent.rrule is not None:
+        if parent.list_id != task.list_id or parent.parent_id is not None:
             return False
         return parent.completed_at is None or task.completed_at is not None
 

@@ -146,7 +146,6 @@ class DeadlineRow extends StatelessWidget {
 String? whyNoRepeat(TasksData data, Task task) {
   if (task.isRepeating) return null;
   if (task.parentId != null) return "A subtask can't repeat, or have subtasks of its own.";
-  if (data.subtasks(task).isNotEmpty) return "A task with subtasks can't repeat.";
   if (task.deadline != null) return "A task with a deadline can't repeat.";
   return null;
 }

@@ -25,7 +25,7 @@ class TaskMover:
             if list_id != task.list_id:
                 self.tasks.check_room_in_list(list_id, [task, *subtasks])
             moved = dataclasses.replace(task, list_id=list_id, parent_id=parent_id)
-            check_fits(moved, has_subtasks=bool(subtasks))
+            check_fits(moved)
             position = self._make_place(user_id, moved, previous_id)
             if list_id != task.list_id:
                 for subtask in subtasks:
@@ -41,8 +41,6 @@ class TaskMover:
         parent = self.tasks.get(user_id, parent_id)
         if parent.parent_id is not None:
             raise Refused("too_deep")
-        if parent.rrule is not None:
-            raise Refused("repeats_with_subtasks")
         return parent.list_id
 
     def _make_place(self, user_id, moved, previous_id):

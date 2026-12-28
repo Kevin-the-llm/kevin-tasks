@@ -127,7 +127,7 @@ class TaskStore:
             if task.parent_id is not None:
                 parent = self.open_parent(user_id, task.parent_id)
                 task = dataclasses.replace(task, list_id=parent.list_id)
-            check_fits(task, has_subtasks=False)
+            check_fits(task)
             self.check_room(user_id, 1)
             self.check_room_in_list(task.list_id, [task])
             task = dataclasses.replace(
@@ -163,7 +163,7 @@ class TaskStore:
         with self.database.transaction():
             task = self.get(user_id, task_id)
             changed = dataclasses.replace(task, **self._with_star(task, fields))
-            check_fits(changed, has_subtasks=bool(self.list_subtasks(task_id)))
+            check_fits(changed)
             if (changed.rrule, changed.date) != (task.rrule, task.date):
                 changed = dataclasses.replace(changed, repeat_start=_repeat_start(changed))
             return self.save(user_id, changed)
@@ -186,8 +186,6 @@ class TaskStore:
         parent = self.get(user_id, parent_id)
         if parent.parent_id is not None:
             raise Refused("too_deep")
-        if parent.rrule is not None:
-            raise Refused("repeats_with_subtasks")
         if parent.completed_at is None:
             return parent
         return self.save_opened(user_id, parent)
@@ -293,7 +291,7 @@ class TaskStore:
         return Task(**values, title=words["title"], notes=words["notes"], links=tuple(words["links"]))
 
 
-def check_fits(task, has_subtasks):
+def check_fits(task):
     """Refuses a task whose fields don't go together."""
     if task.date is None and (task.time is not None or task.rrule is not None):
         raise Refused("needs_date")
@@ -301,8 +299,8 @@ def check_fits(task, has_subtasks):
         return
     if task.deadline is not None:
         raise Refused("repeats_with_deadline")
-    if has_subtasks or task.parent_id is not None:
-        raise Refused("repeats_with_subtasks")
+    if task.parent_id is not None:
+        raise Refused("subtask_repeats")
 
 
 def _repeat_start(task):
