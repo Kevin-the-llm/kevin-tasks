@@ -135,7 +135,8 @@ check_widget() {
 print_phone_log() {
   echo "The end of the test phone's log:"
   "$adb" -s "$phone_serial" logcat -d -b main,system,crash -s \
-    ActivityManager:I AndroidRuntime:E DEBUG:F flutter:I lowmemorykiller:I | tail -n 200 || true
+    ActivityManager:I AndroidRuntime:E DEBUG:F flutter:I lowmemorykiller:I |
+    grep --invert-match "Slow operation" | tail -n 200 || true
 }
 
 main() {
