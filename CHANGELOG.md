@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.10.0...v0.11.0) (2026-12-28)
+
+
+### Features
+
+* log in to Habitica with your username and password ([#40](https://github.com/Kevin-the-llm/kevin-tasks/issues/40)) ([cd1c9f3](https://github.com/Kevin-the-llm/kevin-tasks/commit/cd1c9f3e163adaf4a0f7351f8dd80dadcb6c36bf))
+
 ## [0.10.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.9.1...v0.10.0) (2026-12-28)
 
 
