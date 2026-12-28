@@ -206,6 +206,18 @@ void main() {
     expect(find.text('Add a subtask'), findsOneWidget);
   });
 
+  testWidgets('the field stays open after the first subtask', (tester) async {
+    final home = await _open(tester, 'Send the school form');
+    await tapOn(tester, find.text('Add a subtask'));
+    for (final title in ['Find a pen', 'Sign it']) {
+      await _type(tester, 'New subtask', title);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+    final titles = [for (final task in home.book.subtasks('demo-form')) task.title];
+    expect(titles, ['Find a pen', 'Sign it']);
+  });
+
   testWidgets('subtasks are added at the end, one after another', (tester) async {
     final home = await _open(tester, 'Plan the trip to Lyon');
     await tapOn(tester, find.text('Add a subtask'));

@@ -147,7 +147,8 @@ class TaskDetails extends StatelessWidget {
     if (task.isRepeating)
       const EmptyWords("A repeating task can't have subtasks or a deadline.")
     else if (task.parentId == null)
-      SubtasksCard(data: data, task: task),
+      // With the key, the card and its open field stay when a line above it comes or goes.
+      SubtasksCard(key: const ValueKey('subtasks'), data: data, task: task),
   ];
 
   /// Why the task can't repeat, or null when it can. A task that repeats already
