@@ -158,9 +158,26 @@ Future<void> _finishTask(WidgetTester tester, String title) async {
   await _waitFor(tester, find.byTooltip('Reopen $title'));
 }
 
-/// Signs out, which goes back to the sign-in screen.
-Future<void> _signOut(WidgetTester tester) async {
+/// Opens the settings, and changes a reminder setting and the time zone.
+Future<void> _changeSettings(WidgetTester tester) async {
   await _tapWhenShown(tester, find.byTooltip('Settings'));
+  final remindsWithoutTime = find.byType(Switch);
+  await _tapWhenShown(tester, remindsWithoutTime);
+  await _waitUntil(
+    tester,
+    () => !tester.widget<Switch>(remindsWithoutTime).value,
+    'The setting did not change',
+  );
+  await _tapWhenShown(tester, find.text('Time zone'));
+  await _type(tester, find.widgetWithText(TextField, 'City or time zone'), 'new y');
+  await _tapWhenShown(tester, find.text('New York'));
+  // Also gone from the list, which closes.
+  await _waitUntilGone(tester, find.byType(TextField));
+  await _waitFor(tester, find.text('New York'));
+}
+
+/// Signs out in the settings, which goes back to the sign-in screen.
+Future<void> _signOut(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Sign out'));
   await _waitFor(tester, find.widgetWithText(TextField, 'Password'));
 }
@@ -168,9 +185,7 @@ Future<void> _signOut(WidgetTester tester) async {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('a person opens the app, adds, changes and finishes a task, and signs out', (
-    tester,
-  ) async {
+  testWidgets('a person uses each screen, from the sign-in to the sign-out', (tester) async {
     await _openApp(tester);
     await _openDemo(tester);
     await _addTask(tester, 'Call Ana');
@@ -178,6 +193,7 @@ void main() {
     await _sortByDate(tester);
     await _moveTaskDown(tester, 'Call Ana');
     await _finishTask(tester, 'Call Ana');
+    await _changeSettings(tester);
     await _signOut(tester);
     _report(null);
     // The test fails if the page still holds this at the end.
