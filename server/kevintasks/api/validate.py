@@ -237,11 +237,12 @@ def repeat_rule(name, value):
 
 
 def _may_never_come(parts):
-    """Returns whether a rule can come back in one month only, and may name a day
-    that this month doesn't have."""
-    interval = int(parts.get("INTERVAL", "1"))
-    month_day = int(parts.get("BYMONTHDAY", "1"))
-    return interval % 12 == 0 and month_day > 28
+    """Returns whether a rule comes back in one month only, and names a day that this
+    month may never have. February has a 5th Monday in some leap years only."""
+    if int(parts.get("INTERVAL", "1")) % 12 != 0:
+        return False
+    is_fifth_weekday = parts.get("BYDAY", "").startswith("5")
+    return is_fifth_weekday or int(parts.get("BYMONTHDAY", "1")) > 28
 
 
 def _is_rule_day(text):
