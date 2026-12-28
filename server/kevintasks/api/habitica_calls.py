@@ -11,7 +11,8 @@ from ..habitica import (
     HabiticaNotFound,
     HabiticaRefused,
 )
-from ..habitica.tasks import is_own_task, read_profile
+from ..habitica.mapping import kind_of
+from ..habitica.tasks import DAILY, is_own_task, read_profile
 from ..store.habitica_accounts import ASKS, ON, HabiticaAccount
 from ..times import day_in_zone, format_seconds
 from . import validate
@@ -55,13 +56,13 @@ def post_habitica_check(request):
         if is_own_task(item):
             counts[item["type"]] += 1
     tasks = request.services.tasks.list_open_for_habitica(request.person.id)
-    repeating_count = len([task for task in tasks if task.rrule is not None])
+    our_daily_count = len([task for task in tasks if kind_of(task) == DAILY])
     return 200, {
         "username": profile["username"],
         "todo_count": counts["todo"],
         "daily_count": counts["daily"],
-        "kevin_todo_count": len(tasks) - repeating_count,
-        "kevin_daily_count": repeating_count,
+        "kevin_todo_count": len(tasks) - our_daily_count,
+        "kevin_daily_count": our_daily_count,
     }
 
 

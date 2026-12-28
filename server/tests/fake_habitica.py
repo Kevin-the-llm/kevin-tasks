@@ -215,7 +215,10 @@ def is_due(daily, day, zone):
     if daily["frequency"] == "daily":
         return (day - start).days % every == 0
     if daily["frequency"] == "weekly":
-        return is_weekday_on and _weeks_between(start, day) % every == 0
+        # The weeks count from the first such weekday.
+        days_until_first = (day - start).days % 7
+        first_day = start + datetime.timedelta(days=days_until_first)
+        return is_weekday_on and (day - first_day).days // 7 % every == 0
     months = (day.year - start.year) * 12 + day.month - start.month
     if daily["frequency"] == "monthly":
         if months % every != 0:
@@ -225,13 +228,6 @@ def is_due(daily, day, zone):
         return day.day in daily["daysOfMonth"]
     is_same_day = (day.month, day.day) == (start.month, start.day)
     return is_same_day and (day.year - start.year) % every == 0
-
-
-def _weeks_between(start, day):
-    """Counts the weeks between two days. Habitica's weeks start on Sunday."""
-    first_sunday = start - datetime.timedelta(days=start.isoweekday() % 7)
-    last_sunday = day - datetime.timedelta(days=day.isoweekday() % 7)
-    return (last_sunday - first_sunday).days // 7
 
 
 def write_moment(moment):
