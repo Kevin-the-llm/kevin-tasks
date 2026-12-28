@@ -259,6 +259,21 @@ def completed_query(query):
     return list_id, (int(completed_at), app_made_id("before", task_id))
 
 
+def optional_cursor(query):
+    """Returns the cursor of a query as a number, or None without one."""
+    if "cursor" not in query:
+        return None
+    cursor = _one_value(query, "cursor")
+    if not is_seq(cursor):
+        raise bad_request("cursor is not valid")
+    return int(cursor)
+
+
+def last_event_id(header):
+    """Returns where a live connection goes on, or None for a new one."""
+    return int(header) if header and is_seq(header) else None
+
+
 def new_debug_report(body):
     """Returns a log that the app sends, with what it says about it."""
     checks = {

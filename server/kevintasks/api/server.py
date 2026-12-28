@@ -37,6 +37,7 @@ from .errors import (
     sign_in_again,
 )
 from .routing import compile_routes, find_route
+from .sync_calls import LIVE_PATH, LiveConnections
 
 MAX_JSON_BYTES = 2 * 1024 * 1024
 
@@ -46,6 +47,9 @@ CALLS_WITHOUT_KEY = (debug_calls.post_debug_report,)
 MAX_CONNECTIONS = 200
 SLOW_CLIENT_SECONDS = 60
 CLIENT_LEFT = 499
+
+# Shorter than the minute after which a proxy gives up on a quiet connection.
+KEEPALIVE_SECONDS = 25
 
 
 @dataclasses.dataclass
@@ -64,6 +68,8 @@ class Services:
     debug_reports: DebugReportStore
     metrics: Registry
     vpn_networks: list
+    live_connections: LiveConnections = dataclasses.field(default_factory=LiveConnections)
+    keepalive_seconds: float = KEEPALIVE_SECONDS
 
 
 class LimitedServer(ThreadingHTTPServer):
@@ -148,6 +154,9 @@ class ApiRequest(BaseHTTPRequestHandler):
                 raise _no_such_call(allowed_methods)
             if route.template not in PATHS_WITHOUT_LOGIN:
                 self._sign_in()
+            if route.template == LIVE_PATH:
+                route.answer(self)
+                return
             status, body = self._answer_once(route)
         except ApiError as error:
             self.send_error_json(error)
@@ -215,7 +224,9 @@ class ApiRequest(BaseHTTPRequestHandler):
         """Counts the request and writes its log line."""
         self.services.metrics.increase(
             "kevintasks_http_requests_total", route=template, code=self.status)
-        self.services.metrics.observe("kevintasks_http_request_seconds", seconds, route=template)
+        # A live connection lasts as long as the app is open.
+        if template != LIVE_PATH:
+            self.services.metrics.observe("kevintasks_http_request_seconds", seconds, route=template)
         hidden_user_id = hide_id(self.person.id) if self.person else None
         log("http", method=self.command, route=template, code=self.status,
             ms=int(seconds * 1000), user=hidden_user_id)
@@ -261,6 +272,17 @@ class ApiRequest(BaseHTTPRequestHandler):
             self.send_header(name, value)
         self.end_headers()
         self.wfile.write(content)
+
+    def start_event_stream(self):
+        """Sends the headers of an answer that stays open."""
+        self.status = 200
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        # nginx would keep the events until it has a full buffer of them.
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
 
     def send_error_json(self, error):
         """Sends an ApiError as the Error of the API."""
