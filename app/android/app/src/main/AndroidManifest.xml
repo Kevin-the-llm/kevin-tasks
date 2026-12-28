@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 14 wants it for a job that waits for a network, and a job that
+         outlives a restart needs the other (SyncJob.kt). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- What the app stores stays on the phone: no cloud backup, and no copy
          to a new phone. -->
     <application
@@ -31,6 +35,11 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Asks home for news about once an hour. -->
+        <service
+            android:name=".SyncJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"/>
         <!-- In place of the one from kevin_sign_in, because this app's engine has
              a bridge. Exported, because the other Kevin apps ask it. It checks
              who they are. -->

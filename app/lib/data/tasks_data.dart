@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'days.dart';
+import 'live_connection.dart';
 import 'models.dart';
 import 'outbox.dart';
 import 'pending_change.dart';
@@ -60,6 +61,11 @@ class TasksData extends ChangeNotifier {
   /// The refresh that waits for its turn. One is enough for all changes before it.
   Future<void>? _nextRefresh;
 
+  /// Tells at once when something changes at home. The demo has none.
+  late final _live = _makeLiveConnection();
+
+  /// True while someone sees the app.
+  bool _isListening = false;
   bool _isClosed = false;
 
   TaskBook get _book {
@@ -150,10 +156,41 @@ class TasksData extends ChangeNotifier {
   /// How many changes home doesn't have yet.
   int get waitingCount => _outbox.waiting.length;
 
-  Future<void> start() async {
+  /// Loads the tasks. With [listens] it also hears at once what changes at home.
+  Future<void> start({bool listens = true}) async {
     await _openCopy();
-    await refresh();
+    if (listens) {
+      await resume();
+    } else {
+      await refresh();
+    }
   }
+
+  /// Stops listening, while nobody sees the app.
+  void pause() {
+    _isListening = false;
+    _live?.stop();
+  }
+
+  /// Catches up, and listens again.
+  Future<void> resume() async {
+    _isListening = true;
+    await refresh();
+    if (_isListening && !_isClosed) _live?.start(_cursor);
+  }
+
+  LiveConnection? _makeLiveConnection() {
+    final openLive = api.openLive;
+    if (openLive == null) return null;
+    return LiveConnection(open: openLive, onOpen: _onHomeAnswers, onChange: _onChangeAtHome);
+  }
+
+  /// The connection keeps trying, so this is also how the waiting changes get out.
+  void _onHomeAnswers() {
+    if (cantReachHome || waitingCount > 0) unawaited(refresh());
+  }
+
+  void _onChangeAtHome() => unawaited(refresh());
 
   /// Shows what the device kept from the last time.
   Future<void> _openCopy() async {
@@ -168,16 +205,24 @@ class TasksData extends ChangeNotifier {
     _drawAgain();
   }
 
-  Future<void> _saveState() => _cache.writeState(
-    CacheState(
-      cursor: _cursor!,
-      settings: settings,
-      lists: _home.lists,
-      tasks: _home.tasks.toList(),
-    ),
-  );
+  /// Keeps nothing once this is closed, because someone else may be signed in by then.
+  Future<void> _saveState() async {
+    if (_isClosed) return;
+    await _cache.writeState(
+      CacheState(
+        cursor: _cursor!,
+        settings: settings,
+        lists: _home.lists,
+        tasks: _home.tasks.toList(),
+      ),
+    );
+  }
 
-  Future<void> _saveOutbox() => _cache.writeOutbox(_outbox.changes);
+  /// As with [_saveState]. A change that is sent twice for it has the same key.
+  Future<void> _saveOutbox() async {
+    if (_isClosed) return;
+    await _cache.writeOutbox(_outbox.changes);
+  }
 
   /// Sends what is waiting, and loads what changed at home.
   Future<void> refresh() => _nextRefresh ??= _callHome(() async {
@@ -357,6 +402,7 @@ class TasksData extends ChangeNotifier {
   @override
   void dispose() {
     _isClosed = true;
+    _live?.stop();
     super.dispose();
   }
 }
