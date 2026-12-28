@@ -151,6 +151,23 @@ void main() {
     expect(find.textContaining('no longer takes'), findsNothing);
   });
 
+  testWidgets('changing to another account stays open when it fails', (tester) async {
+    await _openWith(
+      tester,
+      const Habitica(state: HabiticaState.refused, username: 'sam', newTasksListId: 'demo-tasks'),
+    );
+    await tapOn(tester, find.text('Open the settings'));
+    await _checkLogin(tester);
+    _home.isAway = true;
+    await tapOn(tester, find.text('Connect'));
+    expect(find.textContaining("Can't reach home"), findsWidgets);
+    expect(find.text('Connect Habitica'), findsOneWidget);
+    _home.isAway = false;
+    await tapOn(tester, find.text('Connect'));
+    expect(find.text('Connect Habitica'), findsNothing);
+    expect(_home.account!.username, 'alex');
+  });
+
   testWidgets('Habitica that does not answer', (tester) async {
     await _openWith(tester, account.changed(state: HabiticaState.unreachable));
     expect(find.textContaining('Habitica'), findsNothing);

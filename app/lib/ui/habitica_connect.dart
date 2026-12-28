@@ -134,10 +134,14 @@ class _HabiticaPreviewState extends State<HabiticaPreview> {
 
   Future<void> _connect() async {
     setState(() => _isBusy = true);
-    await askHome(context, () => widget.data.habitica.connect(widget.login, _listId));
+    // Another account can be connected already, so only the call says whether it worked.
+    final isDone = await askHome(context, () async {
+      await widget.data.habitica.connect(widget.login, _listId);
+      return true;
+    });
     if (!mounted) return;
     setState(() => _isBusy = false);
-    if (widget.data.habitica.isConnected) Navigator.of(context).pop();
+    if (isDone != null) Navigator.of(context).pop();
   }
 
   @override
