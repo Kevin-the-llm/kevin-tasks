@@ -296,6 +296,38 @@ class FinishTest(SyncTestCase):
         self.assertTrue(self.is_open(MILK))
         self.assertFalse(item["completed"])
 
+    def test_reopened_there_after_it_was_deleted_here(self):
+        item = self.habitica.add("Tea", checklist=[{"id": BREAD, "text": "Green", "completed": False}])
+        self.sync()
+        self.complete(item["id"])
+        self.sync()
+        self.delete(item["id"])
+        self.sync()
+        self.habitica.untick(item)
+        item["text"] = "Good tea"
+        item["checklist"][0]["completed"] = False
+        self.sync()
+        self.send_recent()
+        self.sync()
+        self.assertEqual((item["completed"], item["text"]), (False, "Good tea"))
+        self.assertEqual(self.habitica.stats["gp"], 0)
+        self.assertEqual(self.titles(), ["Good tea"])
+        self.assertTrue(self.is_open(BREAD))
+
+    def test_reopened_there_after_its_list_was_turned_off(self):
+        item = self.habitica.add("Tea")
+        self.sync()
+        self.move(item["id"], list_id=GROCERIES_ID)
+        self.complete(item["id"])
+        self.sync()
+        self.call_ok("PATCH", f"/v1/lists/{GROCERIES_ID}", {"is_in_habitica": False})
+        self.sync()
+        self.habitica.untick(item)
+        self.sync()
+        self.sync()
+        self.assertEqual(self.texts(), ["Tea"])
+        self.assertEqual(self.titles(), ["Tea"])
+
     def test_reopened_here(self):
         item = self.make_linked()
         self.complete(MILK)

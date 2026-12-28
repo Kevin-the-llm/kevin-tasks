@@ -42,11 +42,11 @@ class OurTasks:
     def add(self, habitica_id, shared, list_id):
         """Makes a task for a To Do from Habitica, and returns it.
 
-        It gets Habitica's id. When it was here before, that one comes back."""
-        old_task = self._find_with_deleted(habitica_id)
+        It gets Habitica's id. When we still have it, that one is returned. A deleted one
+        stays deleted, because its old values would go to Habitica as changes."""
+        old_task = self.find(habitica_id)
         if old_task is not None:
-            self.tasks.restore(self.user_id, habitica_id)
-            return self.tasks.get(self.user_id, habitica_id)
+            return old_task
         new_task = Task(
             id=self._find_free_id(habitica_id), list_id=list_id, title=shared.title, notes=shared.notes,
             date=shared.day, difficulty=shared.difficulty)
