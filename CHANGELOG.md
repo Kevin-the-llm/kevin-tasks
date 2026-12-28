@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.3.0...v0.4.0) (2026-12-28)
+
+
+### Features
+
+* remind of the date and the deadline of a task ([#17](https://github.com/Kevin-the-llm/kevin-tasks/issues/17)) ([866ad2a](https://github.com/Kevin-the-llm/kevin-tasks/commit/866ad2a40689b92776f4f4321c1a3d2b5830fbe0))
+
 ## [0.3.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.2.0...v0.3.0) (2026-12-28)
 
 
