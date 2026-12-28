@@ -13,8 +13,9 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
-/** Answers the calls from Dart (lib/platform/). */
-class Bridge(context: Context, messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
+/** Answers the calls from Dart (lib/platform/), and calls Dart. */
+class Bridge(private val context: Context, messenger: BinaryMessenger) :
+    MethodChannel.MethodCallHandler {
 
     private val mainThread = Handler(Looper.getMainLooper())
     private val diskThread = Executors.newSingleThreadExecutor()
@@ -28,6 +29,17 @@ class Bridge(context: Context, messenger: BinaryMessenger) : MethodChannel.Metho
         channel.setMethodCallHandler(this)
     }
 
+    /** Asks Dart to get what is new at home. Calls [whenDone] whatever comes of it. */
+    fun sync(whenDone: () -> Unit) {
+        channel.invokeMethod("sync", null, object : MethodChannel.Result {
+            override fun success(result: Any?) = whenDone()
+
+            override fun error(code: String, message: String?, details: Any?) = whenDone()
+
+            override fun notImplemented() = whenDone()
+        })
+    }
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "readSealed" -> answerFromDisk(result) { sealedBox.read(nameIn(call)) }
@@ -36,8 +48,13 @@ class Bridge(context: Context, messenger: BinaryMessenger) : MethodChannel.Metho
                 null
             }
             "clearSealed" -> answerFromDisk(result) {
+                SyncJob.stop(context)
                 sealedBox.clear()
                 null
+            }
+            "startSyncJob" -> {
+                SyncJob.start(context)
+                result.success(null)
             }
             "openLink" -> result.success(openLink(call.argument<String>("address")!!))
             else -> result.notImplemented()

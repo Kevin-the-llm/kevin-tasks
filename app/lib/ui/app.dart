@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +8,7 @@ import '../data/fake_tasks_api.dart';
 import '../data/http_tasks_api.dart';
 import '../data/tasks_cache.dart';
 import '../data/tasks_data.dart';
+import '../platform/channel.dart';
 import 'look.dart';
 import 'tasks_screen.dart';
 
@@ -52,7 +56,7 @@ class KevinApp extends StatelessWidget {
       _FirstScreen(makeData: makeData, onSignOut: (context) => askToSignOut(context, signIn));
 }
 
-/// Holds the data as long as somebody is signed in.
+/// Holds the data as long as somebody is signed in, and keeps it up to date.
 class _FirstScreen extends StatefulWidget {
   const _FirstScreen({required this.makeData, required this.onSignOut});
 
@@ -65,17 +69,51 @@ class _FirstScreen extends StatefulWidget {
 
 class _FirstScreenState extends State<_FirstScreen> {
   late final TasksData _data = widget.makeData();
+  late final AppLifecycleListener _lifecycle;
+
+  /// The demo has nothing to ask home, and must not start anything on the phone.
+  late final bool _hasHome = _data.api is! FakeTasksApi;
+
+  /// A browser tab goes on in the background, but a phone saves its battery.
+  bool _isVisible = false;
 
   @override
   void initState() {
     super.initState();
-    _data.start();
+    _isVisible = !onAndroid || _isOnScreen(WidgetsBinding.instance.lifecycleState);
+    _lifecycle = AppLifecycleListener(onStateChange: _changeVisibility);
+    if (onAndroid && _hasHome) {
+      platformChannel.setMethodCallHandler(_answerAndroid);
+      unawaited(platformChannel.invokeMethod<void>('startSyncJob'));
+    }
+    unawaited(_data.start(listens: _isVisible));
   }
 
   @override
   void dispose() {
+    if (onAndroid && _hasHome) platformChannel.setMethodCallHandler(null);
+    _lifecycle.dispose();
     _data.dispose();
     super.dispose();
+  }
+
+  bool _isOnScreen(AppLifecycleState? state) =>
+      state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+
+  void _changeVisibility(AppLifecycleState state) {
+    final isVisible = !onAndroid || _isOnScreen(state);
+    if (isVisible == _isVisible) return;
+    _isVisible = isVisible;
+    if (isVisible) {
+      unawaited(_data.resume());
+    } else {
+      _data.pause();
+    }
+  }
+
+  /// What the Android side asks. See Bridge.kt.
+  Future<void> _answerAndroid(MethodCall call) async {
+    if (call.method == 'sync') await _data.refresh();
   }
 
   @override

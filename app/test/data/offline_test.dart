@@ -1,4 +1,5 @@
 // The app away from home: what waits, what is kept, and what happens back home.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +20,16 @@ class _ForgetfulHome extends FakeTasksApi {
   bool losesAnswers = false;
   final keys = <String>[];
   final _answers = <String, List<Task>>{};
+
+  /// Holds back what changed until it completes. Null answers at once.
+  Completer<void>? holdsSync;
+
+  @override
+  Future<Changes> sync(String? cursor) async {
+    final answer = await super.sync(cursor);
+    await holdsSync?.future;
+    return answer;
+  }
 
   @override
   Future<List<Task>> completeTask(String taskId, DateTime? date, {required String key}) async {
@@ -181,6 +192,19 @@ void main() {
     await cache.clear();
     await cache.writeState(state);
     expect(box.files, isEmpty);
+  });
+
+  test('an answer that comes after someone else signed in is not kept', () async {
+    final slowData = await startApp();
+    home.holdsSync = Completer();
+    home.book.changeTask('demo-trip', {'title': 'Party'}, _now());
+    final refresh = slowData.refresh();
+    await pumpEventQueue();
+    slowData.dispose();
+    await TasksCache(box).openFor('sam@example.com');
+    home.holdsSync!.complete();
+    await refresh;
+    expect(box.files.keys, ['owner']);
   });
 
   test('the copy is the JSON of the API', () async {
