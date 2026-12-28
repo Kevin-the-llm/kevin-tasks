@@ -14,6 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from ..google.client import GoogleTasksClient
 from ..habitica.client import HabiticaClient
+from ..habitica.syncer import HabiticaSyncer
 from ..logjson import hide_id, log
 from ..metrics import Registry
 from ..store.answers import AnswerStore
@@ -22,6 +23,7 @@ from ..store.database import Database
 from ..store.debug_reports import DebugReportStore
 from ..store.google_import import GoogleImporter
 from ..store.habitica_accounts import HabiticaAccountStore
+from ..store.habitica_links import HabiticaLinkStore
 from ..store.lists import ListStore
 from ..store.people import PeopleStore
 from ..store.problems import NotFound, Refused
@@ -77,6 +79,7 @@ class Services:
     google: GoogleTasksClient
     google_importer: GoogleImporter
     habitica_accounts: HabiticaAccountStore
+    habitica_links: HabiticaLinkStore
     changes: ChangeStore
     answers: AnswerStore
     debug_reports: DebugReportStore
@@ -84,6 +87,7 @@ class Services:
     vpn_networks: list
     # None turns Habitica off.
     habitica_client: HabiticaClient | None = None
+    habitica_syncer: HabiticaSyncer | None = None
     # What Kevin's other services prove themselves with. None turns their calls off.
     service_secret: str | None = None
     live_connections: LiveConnections = dataclasses.field(default_factory=LiveConnections)

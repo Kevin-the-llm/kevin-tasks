@@ -11,6 +11,7 @@ from .api.server import Services, make_api_server, make_metrics_server
 from .google.client import GoogleTasksClient
 from .habitica.client import HabiticaClient
 from .habitica.pacer import Pacer
+from .habitica.syncer import HabiticaSyncer
 from .housekeeping import Housekeeping
 from .logjson import log
 from .metrics import Registry
@@ -21,6 +22,7 @@ from .store.database import Database
 from .store.debug_reports import DebugReportStore
 from .store.google_import import GoogleImporter
 from .store.habitica_accounts import HabiticaAccountStore
+from .store.habitica_links import HabiticaLinkStore
 from .store.lists import ListStore
 from .store.people import PeopleStore
 from .store.task_finishing import TaskFinisher
@@ -84,6 +86,7 @@ def make_services(environment):
         google=GoogleTasksClient(open_without_redirects()),
         google_importer=GoogleImporter(database, lists, tasks),
         habitica_accounts=HabiticaAccountStore(database, changes),
+        habitica_links=HabiticaLinkStore(database),
         habitica_client=make_habitica_client(environment),
         changes=changes,
         answers=AnswerStore(database),
@@ -104,6 +107,9 @@ def main():
 
     housekeeping = Housekeeping(services.tasks, services.changes, services.answers)
     housekeeping.start()
+    if services.habitica_client is not None:
+        services.habitica_syncer = HabiticaSyncer(services)
+        services.habitica_syncer.start()
 
     def stop(_signal_number, _frame):
         # shutdown() waits for serve_forever(), which runs on this thread.
@@ -115,6 +121,8 @@ def main():
     api_server.serve_forever()
     metrics_server.shutdown()
     housekeeping.stop()
+    if services.habitica_syncer is not None:
+        services.habitica_syncer.stop()
     services.database.close()
     log("stopped")
 

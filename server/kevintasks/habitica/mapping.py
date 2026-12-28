@@ -195,3 +195,15 @@ def write_day_change(task: Task, day, day_field):
         # A time needs a date.
         changes["time"] = None
     return changes
+
+
+def write_shared(shared):
+    """Returns SharedFields as JSON for the store."""
+    return dataclasses.asdict(shared)
+
+
+def read_shared(saved):
+    """Returns the SharedFields that write_shared() wrote."""
+    checklist = tuple(ChecklistItem(**item) for item in saved["checklist"])
+    schedule = None if saved["schedule"] is None else Schedule(**saved["schedule"])
+    return SharedFields(**{**saved, "checklist": checklist, "schedule": schedule})

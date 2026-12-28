@@ -155,6 +155,20 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(read_profile(user)["username"], "Habitica")
 
 
+class SyncerForTests:
+    """Counts the rounds that it is asked for, and does nothing."""
+
+    def __init__(self):
+        self.wanted_count = 0
+        self.asked_count = 0
+
+    def want_round(self, _user_id):
+        self.wanted_count += 1
+
+    def ask_for_round(self, _account):
+        self.asked_count += 1
+
+
 class HabiticaTestCase(TasksTestCase):
     """This home has Habitica, and nobody connected it yet."""
 
@@ -163,6 +177,8 @@ class HabiticaTestCase(TasksTestCase):
         self.habitica = FakeHabitica(NOON)
         self.clock = ClockForTests()
         self.service.services.habitica_client = make_client(self.habitica, self.clock)
+        self.syncer = SyncerForTests()
+        self.service.services.habitica_syncer = self.syncer
 
     def connect(self, api_token=API_TOKEN, list_id=None):
         body = {
@@ -221,6 +237,24 @@ class AccountTest(HabiticaTestCase):
         body["new_tasks_list_id"] = self.list_id
         self.assert_refused(502, "PUT", "/v1/habitica", body, code="habitica_down")
         self.assertEqual(self.clock.seconds, 1000)
+
+    def test_the_calls_start_rounds(self):
+        self.connect()
+        self.assertEqual((self.syncer.wanted_count, self.syncer.asked_count), (1, 0))
+        self.call_ok("GET", "/v1/habitica")
+        self.assertEqual((self.syncer.wanted_count, self.syncer.asked_count), (1, 1))
+        self.call_ok("DELETE", "/v1/habitica", {"deletes_in_habitica": True})
+        self.assertEqual(self.syncer.wanted_count, 2)
+        # The rest is still to be deleted at Habitica, but the app sees it as off.
+        self.assertEqual(self.call_ok("GET", "/v1/habitica", schema="Habitica")["state"], "off")
+        change = {"new_tasks_list_id": self.list_id}
+        self.assert_refused(404, "PATCH", "/v1/habitica", change)
+
+    def test_two_people_can_not_share_an_account(self):
+        self.connect()
+        sams_list = self.call_ok("GET", "/v1/sync", token="sam")["lists"][0]["id"]
+        body = {"user_id": PLAYER_ID, "api_token": API_TOKEN, "new_tasks_list_id": sams_list}
+        self.assert_refused(400, "PUT", "/v1/habitica", body, token="sam")
 
     def test_connecting_again_keeps_when_it_began(self):
         self.connect()

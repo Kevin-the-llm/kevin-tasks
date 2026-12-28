@@ -32,6 +32,9 @@ class ChangeStore:
         self._news = threading.Condition()
         self._news_count = 0
 
+        # Called with the person's id after each change, while the store's lock is held.
+        self.listeners = []
+
     def add_task(self, user_id, task_id):
         """Notes that a task changed, came or went."""
         self._add(user_id, task_id=task_id)
@@ -50,6 +53,8 @@ class ChangeStore:
             "INSERT INTO changes (changed_at, user_id, task_id, list_id) VALUES (?, ?, ?, ?)",
             (int(self.clock()), user_id, task_id, list_id))
         self._tell()
+        for listener in self.listeners:
+            listener(user_id)
 
     def _tell(self):
         """Wakes everyone in wait(). They read the log after this transaction,
