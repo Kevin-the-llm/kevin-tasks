@@ -55,6 +55,13 @@ class ListsTest(ListsTestCase):
         status, _answer = self.service.call("POST", "/v1/lists", {"id": GROCERIES_ID, "title": "x"})
         self.assertEqual(status, 200)
 
+    def test_a_person_without_lists_gets_one(self):
+        with self.service.database.transaction():
+            self.service.database.execute("DELETE FROM lists")
+        self.call_ok("GET", "/v1/me")
+        [default_list] = self.everything()
+        self.assertTrue(default_list.is_default)
+
     def test_the_default_list_stays(self):
         [default_list] = self.everything()
         self.assert_refused(409, "DELETE", f"/v1/lists/{default_list.id}", code="default_list")

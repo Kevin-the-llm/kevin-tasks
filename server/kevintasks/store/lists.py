@@ -32,6 +32,12 @@ class ListStore:
             raise NotFound()
         return self._read(row)
 
+    def has_default(self, user_id):
+        """Returns whether a person has a default list. It can't be deleted."""
+        row = self.database.row(
+            "SELECT 1 FROM lists WHERE owner_id = ? AND is_default = 1", (user_id,))
+        return row is not None
+
     def ensure_default(self, user_id):
         """Makes the first list of a person who has none."""
         with self.database.transaction():

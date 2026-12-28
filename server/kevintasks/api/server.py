@@ -188,7 +188,9 @@ class ApiRequest(BaseHTTPRequestHandler):
             raise login_check_down() from None
         if person is None:
             raise sign_in_again()
-        if not self.services.people.knows(person):
+        is_ready = (self.services.people.knows(person)
+                    and self.services.lists.has_default(person.id))
+        if not is_ready:
             with self.services.database.transaction():
                 self.services.people.remember(person)
                 self.services.lists.ensure_default(person.id)
