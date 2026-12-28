@@ -30,7 +30,7 @@ class PendingChange {
   final PendingKind kind;
 
   /// The task or the list to change.
-  final String targetId;
+  String targetId;
 
   /// What goes along, by the names of the API.
   final Map<String, Object?> fields;
@@ -47,6 +47,18 @@ class PendingChange {
 
   /// The tasks that changed at home, as it answered.
   List<Task> answer = const [];
+
+  /// The task that this finished. For a repeating task that is its copy, whose id
+  /// only home knows.
+  String get finishedId {
+    for (final task in answer) {
+      if (task.isCompleted && task.parentId == null && task.id != targetId) return task.id;
+    }
+    return targetId;
+  }
+
+  /// True when this opens again what [change] finished.
+  bool undoes(PendingChange change) => fields['undoes'] == change.key;
 
   /// True when this is about a task or a list that [change] makes.
   bool needs(PendingChange change) {

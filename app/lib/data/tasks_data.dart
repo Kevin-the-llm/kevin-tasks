@@ -141,7 +141,8 @@ class TasksData extends ChangeNotifier {
     return _outbox.changes.any(
       (change) =>
           change.targetId == task.id &&
-          (change.kind == PendingKind.completeTask || change.kind == PendingKind.skipTask),
+          (change.kind == PendingKind.completeTask || change.kind == PendingKind.skipTask) &&
+          !_outbox.isUndone(change),
     );
   }
 
@@ -229,16 +230,10 @@ class TasksData extends ChangeNotifier {
     return () => unawaited(_undo(change, () => _reopenFinished(change)));
   }
 
-  /// Opens what a change finished. For a repeating task that is its copy, whose id
-  /// only home knows.
-  void _reopenFinished(PendingChange change) {
-    var finishedId = change.targetId;
-    for (final task in change.answer) {
-      final isCopy = task.isCompleted && task.parentId == null && task.id != change.targetId;
-      if (isCopy) finishedId = task.id;
-    }
-    _change(PendingKind.reopenTask, finishedId);
-  }
+  /// Opens what a change finished. Without an answer to that change, the outbox puts
+  /// in the right task later.
+  void _reopenFinished(PendingChange change) =>
+      _change(PendingKind.reopenTask, change.finishedId, {'undoes': change.key});
 
   void reopenTask(Task task) => _change(PendingKind.reopenTask, task.id);
 

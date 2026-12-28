@@ -1,5 +1,6 @@
 // The first screen: the lists, and what can be done to their tasks.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kevintasks/data/days.dart';
 import 'package:kevintasks/data/fake_tasks_api.dart';
 import 'package:kevintasks/ui/task_row.dart';
 import 'package:kevintasks/ui/tasks_screen.dart';
@@ -138,6 +139,21 @@ void main() {
     expect(_row('Water the plants'), findsOneWidget);
     expect(find.text('Thu 7 Jan, 6:00 pm'), findsOneWidget);
     expect(find.text('Completed (1)'), findsOneWidget);
+  });
+
+  testWidgets('a repeating task that was finished away from home can be undone', (tester) async {
+    final home = FakeTasksApi(now: testNow);
+    final data = await openTasks(tester, phoneSize, home);
+    home.isAway = true;
+    await tapOn(tester, find.byTooltip('Complete Water the plants'));
+    await tapOn(tester, find.text('Undo'));
+    expect(data.isMovingOn(data.findTask('demo-plants')!), isFalse);
+
+    home.isAway = false;
+    await data.refresh();
+    await tester.pumpAndSettle();
+    expect(home.book.findTask('demo-plants')!.date, dayOf(testNow()));
+    expect(home.book.tasks.where((task) => task.isCompleted), isEmpty);
   });
 
   testWidgets('a deleted task can come back, with its subtasks', (tester) async {

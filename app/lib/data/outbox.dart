@@ -22,6 +22,9 @@ class Outbox {
   /// Takes a change back that never went out. Returns whether that worked.
   bool takeBack(PendingChange change) => !change.wasSent && _changes.remove(change);
 
+  /// True when a later change opens again what [change] finished.
+  bool isUndone(PendingChange change) => _changes.any((later) => later.undoes(change));
+
   /// Draws every change in [book], in their order.
   void drawIn(TaskBook book) {
     for (final change in _changes) {
@@ -44,6 +47,7 @@ class Outbox {
       try {
         await change.sendTo(api);
         change.isDone = true;
+        _aimUndo(change);
       } on TasksRefused catch (refusal) {
         if (refusal.isTemporary) throw const NotHome();
         _drop(change);
@@ -51,6 +55,13 @@ class Outbox {
       }
     }
     return refusals;
+  }
+
+  /// Lets an undo that was made before home answered open what [sent] finished.
+  void _aimUndo(PendingChange sent) {
+    for (final change in _changes) {
+      if (change.undoes(sent)) change.targetId = sent.finishedId;
+    }
   }
 
   /// Takes a change away, and those that can't work without it.
