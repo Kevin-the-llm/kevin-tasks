@@ -62,6 +62,15 @@ def habitica_refused():
         400, "Habitica does not know this user ID and token.", code="habitica_refused")
 
 
+def habitica_password_refused():
+    """Habitica doesn't know the username and password, or the account has no password."""
+    return ApiError(
+        400,
+        "Habitica does not know this username and password. If you sign in there with Google "
+        "or Apple, use your API token instead.",
+        code="habitica_refused")
+
+
 def habitica_down():
     """Habitica doesn't answer, and everything else still works."""
     return ApiError(

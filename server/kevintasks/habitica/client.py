@@ -10,7 +10,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import HabiticaBusy, HabiticaDown, HabiticaInvalid, HabiticaNotFound, HabiticaRefused
+from . import (
+    HabiticaBusy,
+    HabiticaDown,
+    HabiticaInvalid,
+    HabiticaLogin,
+    HabiticaNotFound,
+    HabiticaRefused,
+)
 
 API_URL = "https://habitica.com/api/v3"
 MOST_ANSWER_BYTES = 50 * 1024 * 1024
@@ -23,6 +30,9 @@ SECONDS_TO_WAIT = 60
 # The proxy gives up on an answer after a minute, and one call of the app can ask
 # Habitica twice.
 SECONDS_A_PERSON_WAITS = 5
+
+# Before a login there is no account to count calls for, so all of them share one limit.
+PASSWORD_LOGINS = "password logins"
 
 UP = "up"
 DOWN = "down"
@@ -44,6 +54,12 @@ class HabiticaClient:
         """Returns a client under the same limit that gives up soon, for a call of the app."""
         return HabiticaClient(
             self._open_url, self._pacer, self._maker, most_seconds_to_wait=SECONDS_A_PERSON_WAITS)
+
+    def log_in(self, username, password):
+        """Trades a username or email and its password for the account's login."""
+        body = {"username": username, "password": password}
+        data = self._send(PASSWORD_LOGINS, {}, "POST", "/user/auth/local/login", body)
+        return _read_login(_check_object(data))
 
     def read_user(self, login):
         """Returns the account with its stats."""
@@ -91,11 +107,15 @@ class HabiticaClient:
         self._call(login, "DELETE", f"/tasks/{_quote(habitica_id)}")
 
     def _call(self, login, method, path, body=None):
-        """Makes one call, and returns the data of its answer."""
-        self._pacer.take_turn(login.user_id, self._most_seconds_to_wait)
+        """Makes one call for an account, and returns the data of its answer."""
+        login_headers = {"x-api-user": login.user_id, "x-api-key": login.api_token}
+        return self._send(login.user_id, login_headers, method, path, body)
+
+    def _send(self, account_id, login_headers, method, path, body):
+        """Makes one call under the limit of account_id, and returns the data of its answer."""
+        self._pacer.take_turn(account_id, self._most_seconds_to_wait)
         headers = {
-            "x-api-user": login.user_id,
-            "x-api-key": login.api_token,
+            **login_headers,
             "X-Client": self._maker,
             "User-Agent": "KevinTasks",
             "Content-Type": "application/json",
@@ -107,14 +127,14 @@ class HabiticaClient:
                 answer = json.loads(response.read(MOST_ANSWER_BYTES))
         except urllib.error.HTTPError as error:
             with error:
-                raise self._explain(login, error) from None
+                raise self._explain(account_id, error) from None
         except (OSError, http.client.HTTPException, ValueError):
             raise HabiticaDown() from None
         if not isinstance(answer, dict) or "data" not in answer:
             raise HabiticaDown()
         return answer["data"]
 
-    def _explain(self, login, error):
+    def _explain(self, account_id, error):
         """Returns the exception for an HTTP error of Habitica."""
         if error.code == 401:
             return HabiticaRefused()
@@ -124,7 +144,7 @@ class HabiticaClient:
             return HabiticaInvalid()
         if error.code == 429:
             seconds = _read_seconds(error.headers.get("Retry-After"))
-            self._pacer.hold_back(login.user_id, seconds)
+            self._pacer.hold_back(account_id, seconds)
             return HabiticaBusy(seconds)
         return HabiticaDown()
 
@@ -134,6 +154,15 @@ def _check_object(data):
     if not isinstance(data, dict):
         raise HabiticaDown()
     return data
+
+
+def _read_login(data):
+    """Returns the login in Habitica's answer to a password."""
+    user_id = data.get("id")
+    api_token = data.get("apiToken")
+    if not isinstance(user_id, str) or not isinstance(api_token, str):
+        raise HabiticaDown()
+    return HabiticaLogin(user_id, api_token)
 
 
 def _check_objects(data):

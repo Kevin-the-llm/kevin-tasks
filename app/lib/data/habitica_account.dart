@@ -86,6 +86,8 @@ class HabiticaAccount {
 
   // These throw when home can't be reached, like the settings.
 
+  Future<HabiticaLogin> logIn(HabiticaPassword password) => _api.logInToHabitica(password);
+
   Future<HabiticaCheck> check(HabiticaLogin login) => _api.checkHabitica(login);
 
   Future<void> connect(HabiticaLogin login, String newTasksListId) async =>

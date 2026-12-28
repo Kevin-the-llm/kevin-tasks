@@ -7,8 +7,8 @@ finished design. What is built so far is in the [README](../README.md).
 
 - What a person's tasks say: titles, details and links.
 - When a person has to do what.
-- The logins that the server gets: the Kevin login, and Google's permission during an
-  import.
+- The logins that the server gets: the Kevin login, Google's permission during an
+  import, and the password and API token of a Habitica account.
 
 ## Who we worry about
 
@@ -21,6 +21,7 @@ finished design. What is built so far is in the [README](../README.md).
 | Something in the cluster that poses as one of Kevin's services | Read or change a person's tasks | Those few calls need the secret that Kevin's services share, and are off without it. They name one person, who must be allowed to use the app |
 | A hostile repeat rule | Keep the server busy forever | Only a few parts of a rule are allowed, and each has limits |
 | Someone who gets hold of the Google access token | Read the person's Google tasks | It can only read tasks and ends after about an hour. The phone sends it to the home server only, which uses it for that call and keeps it in no file, store or log |
+| Someone who wants the Habitica password or API token | Take over the Habitica account | The password goes through the home server to Habitica once, and is in no file, store or log. The API token gives full access too. It is sealed in the store, and the app only has it while the person connects the account |
 | A stolen phone | Read the kept tasks, or reminders on the lock screen | The copy is sealed with a key in the Android Keystore. A locked phone shows that there is a reminder and not its title, unless Android's settings allow it. The Kevin login can be revoked in LibreChat |
 | Another app on the phone | Ask for the login, or pose as a Kevin app and lend a false one | Both sides check that the other is a known Kevin app signed with the same key |
 | A stolen backup disk | Read the store | Titles, details, links and people's names are sealed with AES-256-GCM. The key is in a Kubernetes Secret, not in the backup |
@@ -29,7 +30,7 @@ finished design. What is built so far is in the [README](../README.md).
 ## What the server can see
 
 The service holds the store's key, so while it runs it can read every task. Nothing goes
-to a cloud service unless the person starts an import from Google.
+to a cloud service unless the person starts an import from Google or connects Habitica.
 
 ## What it can't protect
 

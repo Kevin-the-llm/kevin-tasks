@@ -654,6 +654,29 @@ paths:
         "404": {$ref: "#/components/responses/HabiticaOff"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/habitica/login:
+    post:
+      summary: Trade a Habitica username and password for the account's login.
+      description: >
+        The server sends the password to Habitica once, and keeps neither it nor the
+        answer. This call has no Idempotency-Key, because its answer must not be kept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HabiticaPassword"}
+      responses:
+        "200":
+          description: The login, to check and connect the account with.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/HabiticaLogin"}
+        "400": {$ref: "#/components/responses/HabiticaRefused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/HabiticaOff"}
+        "502": {$ref: "#/components/responses/HabiticaDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
   /v1/habitica/check:
     post:
       summary: Look at an account before connecting it. Nothing is kept.
@@ -999,8 +1022,9 @@ components:
                     code: google_down}
     HabiticaRefused:
       description: >
-        A field is wrong. With the code habitica_refused it is the user id or the API
-        token: Habitica doesn't know them. The person's Kevin login is fine.
+        A field is wrong. With the code habitica_refused it is the login: Habitica
+        doesn't know the user id and API token, or the username and password. The
+        person's Kevin login is fine.
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
@@ -1448,6 +1472,13 @@ components:
             properties:
               title: {type: string}
               reason: {type: string, description: Written for the person.}
+
+    HabiticaPassword:
+      type: object
+      required: [username, password]
+      properties:
+        username: {type: string, maxLength: 320, description: The username or the email address.}
+        password: {type: string, maxLength: 1024}
 
     HabiticaLogin:
       type: object

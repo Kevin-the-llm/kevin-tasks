@@ -26,9 +26,25 @@ enum MissingAnswer {
   final String apiName;
 }
 
-/// What Habitica asks for. The app sends it home once, and never keeps it.
+/// What the person logs in to Habitica with. Home sends it to Habitica once, and
+/// neither home nor the app keeps it.
+class HabiticaPassword {
+  const HabiticaPassword({required this.username, required this.password});
+
+  /// The username or the email address.
+  final String username;
+  final String password;
+
+  Map<String, Object?> toJson() => {'username': username, 'password': password};
+}
+
+/// What Habitica asks for in each call. The app only keeps it while an account is
+/// being connected.
 class HabiticaLogin {
   const HabiticaLogin({required this.userId, required this.apiToken});
+
+  factory HabiticaLogin.fromJson(Map<String, Object?> json) =>
+      HabiticaLogin(userId: json['user_id'] as String, apiToken: json['api_token'] as String);
 
   final String userId, apiToken;
 
@@ -48,7 +64,7 @@ class NotCopied {
   final String reason;
 }
 
-/// The person's account at Habitica. The app never gets its token back.
+/// The person's account at Habitica, without its token.
 class Habitica {
   const Habitica({
     required this.state,

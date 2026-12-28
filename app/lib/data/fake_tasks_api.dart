@@ -193,6 +193,14 @@ class FakeTasksApi implements TasksApi {
     return account!;
   });
 
+  /// Takes any password, because the demo asks nobody.
+  @override
+  Future<HabiticaLogin> logInToHabitica(HabiticaPassword password) => _answer(() {
+    final refusal = loginRefusal;
+    if (refusal != null) throw refusal;
+    return const HabiticaLogin(userId: 'demo', apiToken: 'demo');
+  });
+
   @override
   Future<HabiticaCheck> checkHabitica(HabiticaLogin login) => _answer(() {
     final refusal = loginRefusal;
