@@ -325,7 +325,7 @@ class TaskBook {
     final ownSubtasks = subtasks(taskId);
     final origin = _origins[taskId];
     final series = _tasks[origin?.seriesId];
-    final canGoBack = series != null && !series.isCompleted && series.date == origin!.nextDate;
+    final canGoBack = series != null && _hasNotMovedOn(series, origin!.nextDate);
     if (canGoBack && _cameWithSeries(series, ownSubtasks)) {
       return _takeCopiesBack(series, task, ownSubtasks);
     }
@@ -337,6 +337,11 @@ class TaskBook {
       if (parentId != null) _openParent(parentId),
     ];
   }
+
+  /// True when a repeating task is still where it went when it left its last copy. The
+  /// copy of a subtask never brings its subtask back, because that doesn't repeat.
+  bool _hasNotMovedOn(Task series, DateTime? nextDate) =>
+      series.isRepeating && !series.isCompleted && series.date == nextDate;
 
   /// True when all subtasks of a copy are copies too, of subtasks that the repeating
   /// task still has. Any other would get lost.

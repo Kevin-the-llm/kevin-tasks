@@ -172,6 +172,16 @@ void main() {
       expect(api.book.subtasks(copy.id), isEmpty);
     });
 
+    test('stays where it is when only the copy of a subtask opens', () async {
+      final copy = (await finish()).first;
+      final hotelCopy = api.book.subtasks(copy.id).last;
+      await api.reopenTask(hotelCopy.id, key: 'k');
+
+      expect(find(hotelCopy.id).isCompleted, isFalse);
+      expect(find(copy.id).isCompleted, isFalse);
+      expect(find('demo-trip').date, addDays(_today, 1));
+    });
+
     test('keeps a copy with a subtask that it lost as a task of its own', () async {
       final copy = (await finish()).first;
       await api.deleteTask('demo-hotel', key: 'k');
