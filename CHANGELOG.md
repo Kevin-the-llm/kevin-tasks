@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.5.0...v0.6.0) (2026-12-28)
+
+
+### Features
+
+* bring in lists from Google Tasks ([#22](https://github.com/Kevin-the-llm/kevin-tasks/issues/22)) ([fee528f](https://github.com/Kevin-the-llm/kevin-tasks/commit/fee528fd5f21d38d74117f372b502f7792f0f7ca))
+
 ## [0.5.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.4.0...v0.5.0) (2026-12-28)
 
 
