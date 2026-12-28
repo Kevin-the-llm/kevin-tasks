@@ -210,11 +210,30 @@ class TasksData extends ChangeNotifier {
   void clearCompleted(TaskList list) => _change(PendingKind.clearCompleted, list.id);
 
   /// Makes a task on top of its list or parent. The names in [fields] are the
-  /// API's.
-  void addTask(String listId, Map<String, Object?> fields) {
+  /// API's. Returns its id.
+  String addTask(String listId, Map<String, Object?> fields) {
     final taskId = newId();
     _change(PendingKind.addTask, taskId, {'id': taskId, 'list_id': listId, ...fields});
+    return taskId;
   }
+
+  /// Makes a task under [parent], after its other subtasks.
+  void addSubtask(Task parent, String title) {
+    final lastSubtask = subtasks(parent).lastOrNull;
+    final taskId = addTask(parent.listId, {'title': title, 'parent_id': parent.id});
+    if (lastSubtask == null) return;
+    moveTask(
+      taskId,
+      TaskPlace(listId: parent.listId, parentId: parent.id, previousId: lastSubtask.id),
+    );
+  }
+
+  void moveTask(String taskId, TaskPlace place) =>
+      _change(PendingKind.moveTask, taskId, place.toJson());
+
+  /// Moves a repeating task to its next date without finishing it.
+  void skipTask(Task task) =>
+      _change(PendingKind.skipTask, task.id, {'date': writeDay(task.date!)});
 
   /// Changes some fields of a task, by the names of the API.
   void changeTask(Task task, Map<String, Object?> fields) =>

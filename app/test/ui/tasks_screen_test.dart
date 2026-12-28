@@ -18,7 +18,7 @@ FakeTasksApi _makeHome() => FakeTasksApi(now: testNow);
 
 /// Opens the menu of a task and picks something in it.
 Future<void> _pickForTask(WidgetTester tester, String title, String choice) async {
-  await tapOn(tester, find.text(title));
+  await tester.longPress(find.text(title));
   await tapOn(tester, find.widgetWithText(MenuItemButton, choice));
 }
 

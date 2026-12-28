@@ -23,6 +23,20 @@ Future<DateTime?> pickDay(BuildContext context, DateTime? day, DateTime today) a
   return DateTime.utc(picked.year, picked.month, picked.day);
 }
 
+/// Asks for a clock time like 18:00, starting at [time] or else 09:00. Returns null
+/// when the person goes back.
+Future<String?> pickTime(BuildContext context, String? time) async {
+  final [hour, minute] = (time ?? '09:00').split(':');
+  final picked = await showTimePicker(
+    context: context,
+    initialTime: TimeOfDay(hour: int.parse(hour), minute: int.parse(minute)),
+  );
+  if (picked == null) return null;
+  return '${_twoDigits(picked.hour)}:${_twoDigits(picked.minute)}';
+}
+
+String _twoDigits(int number) => '$number'.padLeft(2, '0');
+
 /// A round button for a part of a task, with a cross that takes its value away.
 class ChoiceButton extends StatelessWidget {
   const ChoiceButton({
