@@ -105,7 +105,10 @@ check_reminders() {
     --target=integration_test/reminders_test.dart \
     --device-id="$phone_serial" || return 1
 
-  "$adb" -s "$phone_serial" reboot
+  # Like a person's restart. "adb reboot" stops Android before it saves that the
+  # app was opened, and an app that was never opened hears nothing of a restart.
+  # The command itself is cut off by the restart.
+  "$adb" -s "$phone_serial" shell svc power reboot || true
   "$adb" -s "$phone_serial" wait-for-disconnect
   wait_until_phone_is_ready
   echo "Waiting for the reminder after the restart."

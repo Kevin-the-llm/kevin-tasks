@@ -2,6 +2,7 @@
 // each tap in a sealed file until the app has it, because the app may be closed.
 import 'dart:convert';
 
+import '../data/app_log.dart';
 import '../data/days.dart';
 import '../data/tasks_data.dart';
 import 'channel.dart';
@@ -24,9 +25,20 @@ class Tap {
   final DateTime? date;
 }
 
-/// Puts the waiting taps among the changes that go home. A tap is only forgotten
-/// once its change is kept, so none gets lost on the way.
+/// Puts the waiting taps among the changes that go home. Failing is no reason to not
+/// show the tasks: Android still has the taps, and the next sync tries again.
 Future<void> takeTaps(TasksData data) async {
+  try {
+    await _takeTaps(data);
+  } on Exception catch (error) {
+    logEvent('taps-failed', {'kind': error.runtimeType});
+  } on TypeError catch (error) {
+    logEvent('taps-failed', {'kind': error.runtimeType});
+  }
+}
+
+/// A tap is only forgotten once its change is kept, so none gets lost on the way.
+Future<void> _takeTaps(TasksData data) async {
   await data.opened;
   final text = await platformChannel.invokeMethod<String>('readTaps');
   if (text == null) return;

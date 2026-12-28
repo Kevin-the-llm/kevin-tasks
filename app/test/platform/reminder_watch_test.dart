@@ -1,6 +1,7 @@
 // When reminders are planned, and what an open page and Android do with them.
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevintasks/data/fake_tasks_api.dart';
 import 'package:kevintasks/data/sealed_box.dart';
@@ -175,5 +176,22 @@ void main() {
     await takeTaps(data);
     expect(calls, ['readTaps', 'forgetTaps']);
     expect(data.isMovingOn(data.findTask('demo-plants')!), isTrue);
+  });
+
+  test('taps that can not be read do not stop the app', () async {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    addTearDown(() => messenger.setMockMethodCallHandler(platformChannel, null));
+    final data = TasksData(FakeTasksApi(now: _noon), now: _noon);
+    addTearDown(data.dispose);
+
+    messenger.setMockMethodCallHandler(
+      platformChannel,
+      (_) async => throw PlatformException(code: 'failed'),
+    );
+    await takeTaps(data);
+    for (final brokenText in ['not JSON', '[{}]']) {
+      messenger.setMockMethodCallHandler(platformChannel, (_) async => brokenText);
+      await takeTaps(data);
+    }
   });
 }
