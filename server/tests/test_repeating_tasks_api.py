@@ -111,6 +111,17 @@ class ReopenTest(RepeatingTestCase):
         copy = self.kept(self.copy_id)
         self.assertEqual((copy.completed_at, copy.series_id, copy.date), (None, None, MONDAY))
 
+    def test_a_copy_that_was_opened_again_keeps_its_changes(self):
+        self.complete(MILK, MONDAY)
+        self.skip(MILK, TUESDAY)
+        self.act(self.copy_id, "reopen")
+        self.change(self.copy_id, title="Milk for the cake")
+        self.change(MILK, date=MONDAY)
+        self.complete(MILK, MONDAY)
+        self.assertEqual(self.kept(self.copy_id).title, "Milk for the cake")
+        self.assertTrue(self.is_open(self.copy_id))
+        self.assertEqual(self.kept(MILK).date, TUESDAY)
+
     def test_without_the_repeating_task_the_copy_is_a_task_of_its_own(self):
         self.complete(MILK, MONDAY)
         self.delete(MILK)

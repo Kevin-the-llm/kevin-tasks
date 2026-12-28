@@ -90,6 +90,11 @@ class TaskFinisher:
         except NotFound:
             self.tasks.insert(user_id, finished_copy)
             return finished_copy
+        if old_copy.series_id != task.id:
+            # That copy was opened again and is a task of its own now.
+            finished_copy = dataclasses.replace(finished_copy, id=str(uuid.uuid4()))
+            self.tasks.insert(user_id, finished_copy)
+            return finished_copy
         # The person set the task back to a date that they had finished before.
         return self.tasks.save(
             user_id, dataclasses.replace(finished_copy, revision=old_copy.revision))

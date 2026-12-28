@@ -229,9 +229,19 @@ def repeat_rule(name, value):
         raise problem
     if "BYMONTHDAY" in parts and frequency != "MONTHLY":
         raise problem
+    if _may_never_come(parts):
+        raise problem
     if "UNTIL" in parts and not _is_rule_day(parts["UNTIL"]):
         raise problem
     return value
+
+
+def _may_never_come(parts):
+    """Returns whether a rule can come back in one month only, and may name a day
+    that this month doesn't have."""
+    interval = int(parts.get("INTERVAL", "1"))
+    month_day = int(parts.get("BYMONTHDAY", "1"))
+    return interval % 12 == 0 and month_day > 28
 
 
 def _is_rule_day(text):
