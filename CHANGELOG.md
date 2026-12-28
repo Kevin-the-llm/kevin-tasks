@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.2.0...v0.3.0) (2026-12-28)
+
+
+### Features
+
+* use the app away from home ([#14](https://github.com/Kevin-the-llm/kevin-tasks/issues/14)) ([271c46b](https://github.com/Kevin-the-llm/kevin-tasks/commit/271c46be49376cdf370b6b95d9661f67b923a2c2))
+
 ## [0.2.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.1.0...v0.2.0) (2026-12-28)
 
 
