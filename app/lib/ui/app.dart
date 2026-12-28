@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/fake_tasks_api.dart';
 import '../data/http_tasks_api.dart';
-import '../data/tasks_api.dart';
+import '../data/tasks_cache.dart';
 import '../data/tasks_data.dart';
 import 'look.dart';
 import 'tasks_screen.dart';
@@ -12,13 +12,25 @@ const appTitle = 'Kevin Tasks';
 
 /// What the sign-in has to know about this app. Kevin's server lists the
 /// address of this app's own server under the name in serviceName.
-const signInSettings = SignInSettings(appName: appTitle, serviceName: 'tasks');
+SignInSettings makeSignInSettings(TasksCache cache) => SignInSettings(
+  appName: appTitle,
+  serviceName: 'tasks',
+  prepareFor: cache.openFor,
+  countWaitingChanges: () async {
+    final changes = await cache.readOutbox();
+    return changes.where((change) => !change.isDone).length;
+  },
+  deleteKept: cache.clear,
+);
 
 /// The whole app: its theme, light and dark, and its first screen.
 class KevinApp extends StatelessWidget {
-  const KevinApp({super.key, required this.signIn, this.now = DateTime.now});
+  const KevinApp({super.key, required this.signIn, required this.cache, this.now = DateTime.now});
 
   final KevinSignIn signIn;
+
+  /// What the device keeps of the person who is signed in.
+  final TasksCache cache;
 
   /// The clock. Tests have one that stands still.
   final DateTime Function() now;
@@ -30,15 +42,14 @@ class KevinApp extends StatelessWidget {
     darkTheme: tasksTheme(Brightness.dark),
     home: SignInGate(
       signIn: signIn,
-      buildApp: (context, session) => _buildFirstScreen(() => HttpTasksApi(session)),
-      buildDemo: (context) => _buildFirstScreen(() => FakeTasksApi(now: now)),
+      buildApp: (context, session) =>
+          _buildFirstScreen(() => TasksData(HttpTasksApi(session), now: now, cache: cache)),
+      buildDemo: (context) => _buildFirstScreen(() => TasksData(FakeTasksApi(now: now), now: now)),
     ),
   );
 
-  Widget _buildFirstScreen(TasksApi Function() makeApi) => _FirstScreen(
-    makeData: () => TasksData(makeApi(), now: now),
-    onSignOut: (context) => askToSignOut(context, signIn),
-  );
+  Widget _buildFirstScreen(TasksData Function() makeData) =>
+      _FirstScreen(makeData: makeData, onSignOut: (context) => askToSignOut(context, signIn));
 }
 
 /// Holds the data as long as somebody is signed in.

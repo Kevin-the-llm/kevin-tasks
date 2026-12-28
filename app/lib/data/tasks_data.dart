@@ -8,17 +8,22 @@ import 'days.dart';
 import 'models.dart';
 import 'outbox.dart';
 import 'pending_change.dart';
+import 'sealed_box.dart';
 import 'task_book.dart';
 import 'task_order.dart';
 import 'tasks_api.dart';
+import 'tasks_cache.dart';
 
 /// Takes back what a person just did.
 typedef Undo = void Function();
 
 class TasksData extends ChangeNotifier {
-  TasksData(this.api, {DateTime Function()? now}) : _now = now ?? DateTime.now;
+  TasksData(this.api, {DateTime Function()? now, TasksCache? cache})
+    : _now = now ?? DateTime.now,
+      _cache = cache ?? TasksCache(MemorySealedBox());
 
   final TasksApi api;
+  final TasksCache _cache;
   final DateTime Function() _now;
 
   TaskSettings settings = const TaskSettings();
@@ -26,7 +31,7 @@ class TasksData extends ChangeNotifier {
   /// True after a call failed because home can't be reached.
   bool cantReachHome = false;
 
-  /// False until the first answer from home.
+  /// False until the first answer from home, or a copy of an earlier one.
   bool get hasLoaded => _cursor != null;
 
   /// What home last said.
@@ -54,6 +59,7 @@ class TasksData extends ChangeNotifier {
 
   /// The refresh that waits for its turn. One is enough for all changes before it.
   Future<void>? _nextRefresh;
+
   bool _isClosed = false;
 
   TaskBook get _book {
@@ -144,7 +150,34 @@ class TasksData extends ChangeNotifier {
   /// How many changes home doesn't have yet.
   int get waitingCount => _outbox.waiting.length;
 
-  Future<void> start() => refresh();
+  Future<void> start() async {
+    await _openCopy();
+    await refresh();
+  }
+
+  /// Shows what the device kept from the last time.
+  Future<void> _openCopy() async {
+    final state = await _cache.readState();
+    _outbox.addKept(await _cache.readOutbox());
+    if (state != null) {
+      settings = state.settings;
+      _home.replaceLists(state.lists);
+      _home.replaceTasks(const {}, state.tasks);
+      _cursor = state.cursor;
+    }
+    _drawAgain();
+  }
+
+  Future<void> _saveState() => _cache.writeState(
+    CacheState(
+      cursor: _cursor!,
+      settings: settings,
+      lists: _home.lists,
+      tasks: _home.tasks.toList(),
+    ),
+  );
+
+  Future<void> _saveOutbox() => _cache.writeOutbox(_outbox.changes);
 
   /// Sends what is waiting, and loads what changed at home.
   Future<void> refresh() => _nextRefresh ??= _callHome(() async {
@@ -154,7 +187,7 @@ class TasksData extends ChangeNotifier {
   });
 
   Future<void> _sendWaiting() async {
-    for (final refusal in await _outbox.send()) {
+    for (final refusal in await _outbox.send(save: _saveOutbox)) {
       _refusals.add(refusal.isMissing ? 'That was deleted on another device.' : refusal.message);
     }
   }
@@ -168,8 +201,12 @@ class TasksData extends ChangeNotifier {
     }
     _home.replaceLists(changes.lists);
     _home.replaceTasks(changes.taskIds, changes.tasks);
+    final hasNews = changes.reset || changes.cursor != _cursor;
     _cursor = changes.cursor;
+    if (hasNews) await _saveState();
+    // Only after the state, which now has what they did.
     _outbox.forgetDone();
+    await _saveOutbox();
   }
 
   /// True when home may have finished tasks of a list that the app doesn't have.
@@ -261,7 +298,9 @@ class TasksData extends ChangeNotifier {
 
   /// Takes a change back, or makes the [opposite] one when home may have it.
   Future<void> _undo(PendingChange change, void Function() opposite) async {
-    if (!_outbox.takeBack(change)) {
+    if (_outbox.takeBack(change)) {
+      unawaited(_saveOutbox());
+    } else {
       // It may be on its way, and its answer says what to undo.
       await _lastCall;
       opposite();
@@ -278,6 +317,7 @@ class TasksData extends ChangeNotifier {
     final change = PendingChange(kind, targetId, fields: fields, madeAt: _now().toUtc());
     _outbox.add(change);
     _drawAgain();
+    unawaited(_saveOutbox());
     unawaited(refresh());
     return change;
   }

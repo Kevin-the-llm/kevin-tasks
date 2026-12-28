@@ -2,6 +2,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'package:kevintasks/data/fake_tasks_api.dart';
+import 'package:kevintasks/data/sealed_box.dart';
+import 'package:kevintasks/data/tasks_cache.dart';
 import 'package:kevintasks/data/tasks_data.dart';
 import 'package:kevintasks/ui/app.dart';
 import 'package:kevintasks/ui/look.dart';
@@ -23,9 +25,10 @@ void _useScreen(WidgetTester tester, Size size) {
 /// Opens the app on its sign-in screen.
 Future<void> openApp(WidgetTester tester, Size size) async {
   _useScreen(tester, size);
-  final signIn = KevinSignIn.inMemory(signInSettings);
+  final cache = TasksCache(MemorySealedBox());
+  final signIn = KevinSignIn.inMemory(makeSignInSettings(cache));
   addTearDown(signIn.dispose);
-  await tester.pumpWidget(KevinApp(signIn: signIn, now: testNow));
+  await tester.pumpWidget(KevinApp(signIn: signIn, cache: cache, now: testNow));
 }
 
 /// Opens the app and starts the demo.

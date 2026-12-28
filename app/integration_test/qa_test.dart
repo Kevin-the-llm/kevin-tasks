@@ -77,8 +77,9 @@ Future<void> _tapWhenShown(WidgetTester tester, Finder finder) async {
 /// browser the page's own field stays empty then, and empties this one again.
 Future<void> _type(WidgetTester tester, Finder field, String text) async {
   await _tapWhenShown(tester, field);
-  await tester.pump();
   final editable = find.descendant(of: field, matching: find.byType(EditableText));
+  // The keyboard of a phone hides the field until the page has scrolled to it.
+  await _waitFor(tester, editable);
   tester
       .state<EditableTextState>(editable)
       .userUpdateTextEditingValue(

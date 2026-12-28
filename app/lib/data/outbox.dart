@@ -19,6 +19,9 @@ class Outbox {
 
   void add(PendingChange change) => _changes.add(change);
 
+  /// Puts in what was waiting when the app closed.
+  void addKept(List<PendingChange> changes) => _changes.insertAll(0, changes);
+
   /// Takes a change back that never went out. Returns whether that worked.
   bool takeBack(PendingChange change) => !change.wasSent && _changes.remove(change);
 
@@ -36,14 +39,15 @@ class Outbox {
     }
   }
 
-  /// Sends what is waiting, one at a time. Returns why home will never take some
-  /// of it. Throws NotHome when the rest has to wait.
-  Future<List<TasksRefused>> send() async {
+  /// Sends what is waiting, one at a time, and calls [save] around each. Returns why
+  /// home will never take some of it. Throws NotHome when the rest has to wait.
+  Future<List<TasksRefused>> send({required Future<void> Function() save}) async {
     final refusals = <TasksRefused>[];
     for (final change in waiting.toList()) {
       // It went away with a change that it needs.
       if (!_changes.contains(change)) continue;
       change.wasSent = true;
+      await save();
       try {
         await change.sendTo(api);
         change.isDone = true;
@@ -53,6 +57,7 @@ class Outbox {
         _drop(change);
         refusals.add(refusal);
       }
+      await save();
     }
     return refusals;
   }

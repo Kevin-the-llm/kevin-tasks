@@ -24,8 +24,25 @@ enum PendingKind {
 
 /// Something that a person did and that home doesn't have yet.
 class PendingChange {
-  PendingChange(this.kind, this.targetId, {this.fields = const {}, required this.madeAt})
-    : key = newId();
+  PendingChange(
+    this.kind,
+    this.targetId, {
+    this.fields = const {},
+    required this.madeAt,
+    String? key,
+    this.wasSent = false,
+    this.isDone = false,
+  }) : key = key ?? newId();
+
+  factory PendingChange.fromJson(Map<String, Object?> json) => PendingChange(
+    PendingKind.values.byName(json['kind'] as String),
+    json['target_id'] as String,
+    fields: json['fields'] as Map<String, Object?>,
+    madeAt: DateTime.parse(json['made_at'] as String),
+    key: json['key'] as String,
+    wasSent: json['was_sent'] as bool,
+    isDone: json['is_done'] as bool,
+  );
 
   final PendingKind kind;
 
@@ -40,10 +57,10 @@ class PendingChange {
   final String key;
 
   /// True once it went out. Home may have it although no answer came.
-  bool wasSent = false;
+  bool wasSent;
 
   /// True when home has it, and the app only waits to see it come back.
-  bool isDone = false;
+  bool isDone;
 
   /// The tasks that changed at home, as it answered.
   List<Task> answer = const [];
@@ -59,6 +76,16 @@ class PendingChange {
 
   /// True when this opens again what [change] finished.
   bool undoes(PendingChange change) => fields['undoes'] == change.key;
+
+  Map<String, Object?> toJson() => {
+    'kind': kind.name,
+    'target_id': targetId,
+    'fields': fields,
+    'made_at': writeMoment(madeAt),
+    'key': key,
+    'was_sent': wasSent,
+    'is_done': isDone,
+  };
 
   /// True when this is about a task or a list that [change] makes.
   bool needs(PendingChange change) {

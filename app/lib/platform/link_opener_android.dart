@@ -1,9 +1,9 @@
 // Android's side of link_opener.dart.
-import 'package:flutter/services.dart';
-
-const _channel = MethodChannel('io.github.kevin_the_llm.kevintasks/links');
+import 'channel.dart';
 
 Future<bool> openInBrowser(Uri address) async {
-  final wasOpened = await _channel.invokeMethod<bool>('open', address.toString());
+  final wasOpened = await platformChannel.invokeMethod<bool>('openLink', {
+    'address': address.toString(),
+  });
   return wasOpened ?? false;
 }
