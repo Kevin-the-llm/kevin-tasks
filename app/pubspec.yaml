@@ -1,0 +1,35 @@
+name: kevintemplate
+description: "Kevin Template, a Kevin app."
+publish_to: 'none'
+# Releases set both the version and the build number from VERSION.
+version: 0.1.0+1
+
+environment:
+  # Dart 3.14 ships with Flutter 3.50, the first with post-quantum TLS.
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The sign-in screen, and one login for all the Kevin apps on a phone.
+  kevin_sign_in:
+    git:
+      url: https://github.com/kevin-the-llm/kevin-shared-login
+      path: sign_in
+      ref: 94c4a1e47a243cc6ba53e7b8b9793be7c0805480
+  material_ui: ^1.1.0
+
+dev_dependencies:
+  integration_test:
+    sdk: flutter
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  # Bundled, because the web app's CSP blocks Google's font server.
+  fonts:
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito.ttf
