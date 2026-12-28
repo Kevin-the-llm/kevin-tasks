@@ -1,0 +1,310 @@
+// What the screens show: the lists and tasks that home last said, with the
+// changes drawn over them that home doesn't have yet.
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'days.dart';
+import 'models.dart';
+import 'outbox.dart';
+import 'pending_change.dart';
+import 'task_book.dart';
+import 'tasks_api.dart';
+
+/// Takes back what a person just did.
+typedef Undo = void Function();
+
+class TasksData extends ChangeNotifier {
+  TasksData(this.api, {DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  final TasksApi api;
+  final DateTime Function() _now;
+
+  TaskSettings settings = const TaskSettings();
+
+  /// True after a call failed because home can't be reached.
+  bool cantReachHome = false;
+
+  /// False until the first answer from home.
+  bool get hasLoaded => _cursor != null;
+
+  /// What home last said.
+  final _home = TaskBook();
+  late final _outbox = Outbox(api);
+
+  /// [_home] with the changes in [_outbox]. Null when it has to be drawn again.
+  TaskBook? _drawn;
+
+  /// The open tasks in [_drawn], by their list and parent. Asking the book for each
+  /// row of a long list would take too long.
+  final _openGroups = <(String, String?), List<Task>>{};
+
+  /// What the app has seen of the changes at home.
+  String? _cursor;
+
+  /// Where the older finished tasks of a list go on. Null for a list that has no
+  /// more. A list that nobody asked about is not in here.
+  final _nextOlder = <String, String?>{};
+
+  final _refusals = <String>[];
+
+  /// The last call home. They go one after another.
+  Future<void> _lastCall = Future.value();
+
+  /// The refresh that waits for its turn. One is enough for all changes before it.
+  Future<void>? _nextRefresh;
+  bool _isClosed = false;
+
+  TaskBook get _book {
+    final drawn = _drawn;
+    if (drawn != null) return drawn;
+    final book = TaskBook.copyOf(_home);
+    _outbox.drawIn(book);
+    _openGroups.clear();
+    for (final task in book.tasks) {
+      if (task.isCompleted) continue;
+      _openGroups.putIfAbsent((task.listId, task.parentId), () => []).add(task);
+    }
+    for (final group in _openGroups.values) {
+      group.sort(comparePositions);
+    }
+    return _drawn = book;
+  }
+
+  List<Task> _openGroup(String listId, String? parentId) {
+    // Draws the book first, if it has to.
+    _book;
+    return _openGroups[(listId, parentId)] ?? const [];
+  }
+
+  DateTime get now => _now();
+
+  /// The day on the clock of the device, at 00:00 UTC.
+  DateTime get today => dayOf(_now().toLocal());
+
+  List<TaskList> get lists => _book.lists;
+
+  TaskList? findList(String? listId) => listId == null ? null : _book.findList(listId);
+
+  Task? findTask(String taskId) => _book.findTask(taskId);
+
+  /// The list for a new task when no other is chosen. Null before the first answer.
+  TaskList? get defaultList {
+    for (final list in lists) {
+      if (list.isDefault) return list;
+    }
+    return lists.firstOrNull;
+  }
+
+  /// The open tasks of a list without a parent, in their order.
+  List<Task> openTasks(String listId) => _openGroup(listId, null);
+
+  List<Task> openSubtasks(Task task) => _openGroup(task.listId, task.id);
+
+  List<Task> subtasks(Task task) => _book.subtasks(task.id);
+
+  /// How many open tasks a list has, subtasks too.
+  int countOpen(String listId) =>
+      _book.tasks.where((task) => task.listId == listId && !task.isCompleted).length;
+
+  /// How many tasks go when the list does.
+  int countAll(String listId) => _book.tasks.where((task) => task.listId == listId).length;
+
+  /// The open tasks with a star, the newest star first.
+  List<Task> get starredTasks {
+    final starred = [
+      for (final task in _book.tasks)
+        if (task.isStarred && !task.isCompleted) task,
+    ];
+    return starred..sort((one, other) {
+      final byStar = other.starredAt!.compareTo(one.starredAt!);
+      return byStar != 0 ? byStar : comparePositions(one, other);
+    });
+  }
+
+  /// The finished tasks of a list that the app has, the last one first.
+  List<Task> completedTasks(String listId) {
+    final completed = [
+      for (final task in _book.tasks)
+        if (task.listId == listId && task.isCompleted) task,
+    ];
+    return completed..sort((one, other) {
+      final byMoment = other.completedAt!.compareTo(one.completedAt!);
+      return byMoment != 0 ? byMoment : other.id.compareTo(one.id);
+    });
+  }
+
+  /// True when a repeating task was finished or skipped, and home hasn't said its
+  /// next date yet.
+  bool isMovingOn(Task task) {
+    if (!task.isRepeating) return false;
+    return _outbox.changes.any(
+      (change) =>
+          change.targetId == task.id &&
+          (change.kind == PendingKind.completeTask || change.kind == PendingKind.skipTask),
+    );
+  }
+
+  /// How many changes home doesn't have yet.
+  int get waitingCount => _outbox.waiting.length;
+
+  Future<void> start() => refresh();
+
+  /// Sends what is waiting, and loads what changed at home.
+  Future<void> refresh() => _nextRefresh ??= _callHome(() async {
+    _nextRefresh = null;
+    await _sendWaiting();
+    await _loadChanges();
+  });
+
+  Future<void> _sendWaiting() async {
+    for (final refusal in await _outbox.send()) {
+      _refusals.add(refusal.isMissing ? 'That was deleted on another device.' : refusal.message);
+    }
+  }
+
+  Future<void> _loadChanges() async {
+    final changes = await api.sync(_cursor);
+    settings = changes.settings;
+    if (changes.reset) {
+      _home.forgetTasks();
+      _nextOlder.clear();
+    }
+    _home.replaceLists(changes.lists);
+    _home.replaceTasks(changes.taskIds, changes.tasks);
+    _cursor = changes.cursor;
+    _outbox.forgetDone();
+  }
+
+  /// True when home may have finished tasks of a list that the app doesn't have.
+  bool hasOlder(String listId) => !_nextOlder.containsKey(listId) || _nextOlder[listId] != null;
+
+  /// Loads finished tasks of a list from longer ago. The first pages can be ones
+  /// that the app has already, so this goes on until something is new.
+  Future<void> loadOlder(String listId) => _callHome(() async {
+    var hasNew = false;
+    while (!hasNew && hasOlder(listId)) {
+      final page = await api.completed(listId, before: _nextOlder[listId]);
+      for (final task in page.tasks) {
+        if (_home.findTask(task.id) != null) continue;
+        hasNew = true;
+        _home.put(task);
+      }
+      _nextOlder[listId] = page.nextBefore;
+    }
+  });
+
+  /// Makes a list at the end. Returns its id.
+  String addList(String title) {
+    final listId = newId();
+    _change(PendingKind.addList, listId, {'id': listId, 'title': title});
+    return listId;
+  }
+
+  void renameList(TaskList list, String title) =>
+      _change(PendingKind.changeList, list.id, {'title': title});
+
+  void deleteList(TaskList list) => _change(PendingKind.deleteList, list.id);
+
+  void clearCompleted(TaskList list) => _change(PendingKind.clearCompleted, list.id);
+
+  /// Makes a task on top of its list or parent. The names in [fields] are the
+  /// API's.
+  void addTask(String listId, Map<String, Object?> fields) {
+    final taskId = newId();
+    _change(PendingKind.addTask, taskId, {'id': taskId, 'list_id': listId, ...fields});
+  }
+
+  /// Changes some fields of a task, by the names of the API.
+  void changeTask(Task task, Map<String, Object?> fields) =>
+      _change(PendingKind.changeTask, task.id, fields);
+
+  void setStarred(Task task, bool isStarred) => changeTask(task, {'starred': isStarred});
+
+  Undo completeTask(Task task) {
+    final date = task.date;
+    final change = _change(PendingKind.completeTask, task.id, {
+      'date': date == null ? null : writeDay(date),
+    });
+    return () => unawaited(_undo(change, () => _reopenFinished(change)));
+  }
+
+  /// Opens what a change finished. For a repeating task that is its copy, whose id
+  /// only home knows.
+  void _reopenFinished(PendingChange change) {
+    var finishedId = change.targetId;
+    for (final task in change.answer) {
+      final isCopy = task.isCompleted && task.parentId == null && task.id != change.targetId;
+      if (isCopy) finishedId = task.id;
+    }
+    _change(PendingKind.reopenTask, finishedId);
+  }
+
+  void reopenTask(Task task) => _change(PendingKind.reopenTask, task.id);
+
+  Undo deleteTask(Task task) {
+    final change = _change(PendingKind.deleteTask, task.id);
+    return () => unawaited(_undo(change, () => _change(PendingKind.restoreTask, task.id)));
+  }
+
+  /// Takes a change back, or makes the [opposite] one when home may have it.
+  Future<void> _undo(PendingChange change, void Function() opposite) async {
+    if (!_outbox.takeBack(change)) {
+      // It may be on its way, and its answer says what to undo.
+      await _lastCall;
+      opposite();
+    }
+    _drawAgain();
+  }
+
+  /// Shows a change at once, and sends it.
+  PendingChange _change(
+    PendingKind kind,
+    String targetId, [
+    Map<String, Object?> fields = const {},
+  ]) {
+    final change = PendingChange(kind, targetId, fields: fields, madeAt: _now().toUtc());
+    _outbox.add(change);
+    _drawAgain();
+    unawaited(refresh());
+    return change;
+  }
+
+  /// What home said about changes that it won't take. Each is given once.
+  List<String> takeRefusals() {
+    final refusals = [..._refusals];
+    _refusals.clear();
+    return refusals;
+  }
+
+  /// Runs [call] after all that were asked for before.
+  Future<void> _callHome(Future<void> Function() call) =>
+      // An error that nothing expected must not stop the calls after it.
+      _lastCall = _lastCall.catchError((Object _) {}).then((_) => _callHomeNow(call));
+
+  Future<void> _callHomeNow(Future<void> Function() call) async {
+    if (_isClosed) return;
+    try {
+      await call();
+      cantReachHome = false;
+    } on SignInAgain {
+      // The sign-in screen comes by itself.
+    } on NotHome {
+      cantReachHome = true;
+    } on TasksRefused {
+      cantReachHome = true;
+    }
+    _drawAgain();
+  }
+
+  void _drawAgain() {
+    _drawn = null;
+    if (!_isClosed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _isClosed = true;
+    super.dispose();
+  }
+}
