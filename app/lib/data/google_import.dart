@@ -66,9 +66,12 @@ class GoogleImport extends ChangeNotifier {
   int get knownCount => _sum((report) => report.knownCount);
 
   /// How much of the import is done, from 0 to 1.
-  double get share => chosenIds.isEmpty ? 0 : _reports.length / chosenIds.length;
+  double get share => chosenIds.isEmpty ? 0 : _doneCount() / chosenIds.length;
 
-  bool get isDone => chosenIds.isNotEmpty && _reports.length == chosenIds.length;
+  bool get isDone => chosenIds.isNotEmpty && _doneCount() == chosenIds.length;
+
+  /// After a break the person can untick a list that is in already.
+  int _doneCount() => chosenIds.where(_reports.containsKey).length;
 
   int _sum(int Function(GoogleImportReport report) count) {
     var total = 0;

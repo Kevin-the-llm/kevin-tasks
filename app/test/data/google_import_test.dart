@@ -112,6 +112,17 @@ void main() {
     expect((googleImport.addedCount, googleImport.knownCount), (1, 2));
   });
 
+  test('a list that is in and then unticked does not stand for another', () async {
+    await googleImport.findLists();
+    googleImport.addListener(() {
+      if (googleImport.current?.title == 'Football') home.isAway = true;
+    });
+    await expectLater(googleImport.run(), throwsA(isA<NotHome>()));
+    googleImport.choose(googleImport.lists!.first, isChosen: false);
+    expect(googleImport.isDone, isFalse);
+    expect(googleImport.share, 0);
+  });
+
   test('the tasks to check stay until the person has checked them', () async {
     await googleImport.findLists();
     await googleImport.run();
