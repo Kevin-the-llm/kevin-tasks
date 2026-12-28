@@ -115,13 +115,28 @@ Future<void> _addTask(WidgetTester tester, String title) async {
   await _waitFor(tester, find.byTooltip('Complete $title'));
 }
 
-/// Finishes a task, and finds it among the completed ones.
+/// Opens a task, and gives it details, a date and a subtask.
+Future<void> _fillInTask(WidgetTester tester, String title) async {
+  await _tapWhenShown(tester, find.text(title));
+  await _type(tester, find.widgetWithText(TextField, 'Details'), 'About Sunday');
+  await _tapWhenShown(tester, find.text('Date'));
+  await _tapWhenShown(tester, find.text('OK'));
+  await _waitFor(tester, find.text('Today'));
+  await _tapWhenShown(tester, find.text('Add a subtask'));
+  await _type(tester, find.widgetWithText(TextField, 'New subtask'), 'Find the number');
+  await _tapWhenShown(tester, find.byTooltip('Add the subtask'));
+  await _waitFor(tester, find.byTooltip('Complete Find the number'));
+  await _tapWhenShown(tester, find.byTooltip('Back'));
+  await _waitFor(tester, find.text('About Sunday'));
+}
+
+/// Finishes a task with a subtask, and finds it among the completed ones.
 Future<void> _finishTask(WidgetTester tester, String title) async {
   await _tapWhenShown(tester, find.byTooltip('Complete $title'));
   await _waitFor(tester, find.text('Task completed'));
   // The message lies over the page until it goes away.
   await _waitUntilGone(tester, find.text('Task completed'));
-  await _tapWhenShown(tester, find.text('Completed (1)').first);
+  await _tapWhenShown(tester, find.text('Completed (2)'));
   await _waitFor(tester, find.byTooltip('Reopen $title'));
 }
 
@@ -135,10 +150,13 @@ Future<void> _signOut(WidgetTester tester) async {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('a person opens the app, adds and finishes a task, and signs out', (tester) async {
+  testWidgets('a person opens the app, adds, changes and finishes a task, and signs out', (
+    tester,
+  ) async {
     await _openApp(tester);
     await _openDemo(tester);
     await _addTask(tester, 'Call Ana');
+    await _fillInTask(tester, 'Call Ana');
     await _finishTask(tester, 'Call Ana');
     await _signOut(tester);
     _report(null);

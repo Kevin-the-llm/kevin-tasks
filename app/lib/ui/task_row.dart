@@ -6,6 +6,7 @@ import '../data/tasks_data.dart';
 import 'day_words.dart';
 import 'focus_ring.dart';
 import 'look.dart';
+import 'task_details.dart';
 import 'widgets.dart';
 
 /// Finishes a task, and offers to undo that.
@@ -69,7 +70,7 @@ class _TaskRowState extends State<TaskRow> {
     );
   }
 
-  /// The words open the menu. A long press or a right click does too.
+  /// The words open the task. A long press or a right click opens its menu.
   Widget _buildWords(BuildContext context) => MenuAnchor(
     controller: _menu,
     menuChildren: [
@@ -88,7 +89,7 @@ class _TaskRowState extends State<TaskRow> {
         },
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
-          onTap: _openMenu,
+          onTap: () => openTask(context, data, task),
           onLongPress: _openMenu,
           onSecondaryTapUp: (details) => _openMenu(details.localPosition),
           child: TaskWords(data: data, task: task),
@@ -256,15 +257,21 @@ class CompletedRow extends StatelessWidget {
         icon: Icon(Icons.check, size: 22, color: context.palette.accent),
       ),
       Expanded(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
-          child: Text(
-            titleWords(task),
-            style: TextStyle(
-              fontSize: 16,
-              color: context.palette.soft,
-              decoration: TextDecoration.lineThrough,
-              decorationColor: context.palette.soft,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => openTask(context, data, task),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
+            child: Text(
+              titleWords(task),
+              style: TextStyle(
+                fontSize: 16,
+                color: context.palette.soft,
+                decoration: TextDecoration.lineThrough,
+                decorationColor: context.palette.soft,
+              ),
             ),
           ),
         ),

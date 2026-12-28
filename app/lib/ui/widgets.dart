@@ -1,14 +1,21 @@
 // Small pieces that several screens share.
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'look.dart';
 
 /// Shows a short message at the bottom of the screen.
 void showMessage(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
+  final messenger = ScaffoldMessenger.of(context);
+  messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+    ..showSnackBar(SnackBar(content: Text(message), width: _messageWidth(messenger)));
 }
+
+/// As wide as a phone, also on a computer.
+double _messageWidth(ScaffoldMessengerState messenger) =>
+    min(MediaQuery.sizeOf(messenger.context).width - 24, 560);
 
 /// Says that something was done, with a button that undoes it. Takes the
 /// messenger, because the screen that did it may be closed by now.
@@ -18,6 +25,7 @@ void showUndo(ScaffoldMessengerState messenger, String message, VoidCallback onU
     ..showSnackBar(
       SnackBar(
         content: Text(message),
+        width: _messageWidth(messenger),
         duration: const Duration(seconds: 5),
         persist: false,
         action: SnackBarAction(label: 'Undo', onPressed: onUndo),

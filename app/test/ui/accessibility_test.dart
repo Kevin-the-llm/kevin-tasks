@@ -40,6 +40,10 @@ void main() {
       await tapOn(tester, find.bySemanticsLabel('Starred'));
       await _checkScreen(tester);
 
+      await tapOn(tester, find.text('Plan the trip to Lyon'));
+      await _checkScreen(tester);
+      await tapOn(tester, find.byTooltip('Back'));
+
       await tapOn(tester, find.byTooltip('Add a task'));
       await _checkScreen(tester);
       semantics.dispose();
