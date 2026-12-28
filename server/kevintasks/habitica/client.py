@@ -20,6 +20,10 @@ USER_FIELDS = "stats,profile,auth.local.username,preferences.dayStart,lastCron,n
 # When a 429 doesn't say how long to wait.
 SECONDS_TO_WAIT = 60
 
+# The proxy gives up on an answer after a minute, and one call of the app can ask
+# Habitica twice.
+SECONDS_A_PERSON_WAITS = 5
+
 UP = "up"
 DOWN = "down"
 
@@ -36,34 +40,42 @@ class HabiticaClient:
         self._maker = maker
         self._most_seconds_to_wait = most_seconds_to_wait
 
+    def for_waiting_person(self):
+        """Returns a client under the same limit that gives up soon, for a call of the app."""
+        return HabiticaClient(
+            self._open_url, self._pacer, self._maker, most_seconds_to_wait=SECONDS_A_PERSON_WAITS)
+
     def read_user(self, login):
         """Returns the account with its stats."""
-        return self._call(login, "GET", f"/user?userFields={USER_FIELDS}")
+        return _check_object(self._call(login, "GET", f"/user?userFields={USER_FIELDS}"))
 
     def list_tasks(self, login):
         """Returns the open To Dos, the Dailies, the Habits and the rewards."""
-        return self._call(login, "GET", "/tasks/user")
+        return _check_objects(self._call(login, "GET", "/tasks/user"))
 
     def read_task(self, login, id_or_alias):
         """Returns one task, also a finished one."""
-        return self._call(login, "GET", f"/tasks/{_quote(id_or_alias)}")
+        return _check_object(self._call(login, "GET", f"/tasks/{_quote(id_or_alias)}"))
 
     def create_tasks(self, login, tasks):
         """Makes tasks, and returns them as Habitica has them."""
         created = self._call(login, "POST", "/tasks/user", tasks)
         # For a list of one, Habitica answers with the task alone.
-        return created if isinstance(created, list) else [created]
+        if not isinstance(created, list):
+            created = [created]
+        return _check_objects(created)
 
     def change_task(self, login, habitica_id, fields):
         """Changes some fields of a task, and returns it."""
-        return self._call(login, "PUT", f"/tasks/{_quote(habitica_id)}", fields)
+        return _check_object(self._call(login, "PUT", f"/tasks/{_quote(habitica_id)}", fields))
 
     def score_task(self, login, habitica_id, direction):
         """Ticks a task with up, or takes the tick back with down.
 
         Returns the new stats, or None when the task was that way already."""
         try:
-            return self._call(login, "POST", f"/tasks/{_quote(habitica_id)}/score/{direction}")
+            path = f"/tasks/{_quote(habitica_id)}/score/{direction}"
+            return _check_object(self._call(login, "POST", path))
         except HabiticaRefused:
             # Habitica answers 401 to a second tick too. A wrong login stops here.
             self.read_user(login)
@@ -110,6 +122,23 @@ class HabiticaClient:
             self._pacer.hold_back(login.user_id, seconds)
             return HabiticaBusy(seconds)
         return HabiticaDown()
+
+
+def _check_object(data):
+    """Returns data that has to be an object."""
+    if not isinstance(data, dict):
+        raise HabiticaDown()
+    return data
+
+
+def _check_objects(data):
+    """Returns data that has to be a list of objects. A wrong one stops the call,
+    because leaving it out would look like a deleted task."""
+    if not isinstance(data, list):
+        raise HabiticaDown()
+    for item in data:
+        _check_object(item)
+    return data
 
 
 def _quote(id_or_alias):

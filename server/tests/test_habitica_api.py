@@ -18,6 +18,7 @@ from kevintasks.habitica import (
 )
 from kevintasks.habitica.client import HabiticaClient
 from kevintasks.habitica.pacer import Pacer
+from kevintasks.habitica.tasks import read_profile
 from kevintasks.store.changes import ChangeStore
 from kevintasks.store.crypto import Keyring
 from kevintasks.store.database import Database
@@ -142,6 +143,17 @@ class ClientTest(unittest.TestCase):
             with self.subTest(page=page), self.assertRaises(HabiticaDown):
                 client.read_user(LOGIN)
 
+    def test_data_of_the_wrong_kind(self):
+        for page in (b'{"data": null}', b'{"data": "x"}', b'{"data": ["x"]}'):
+            client = HabiticaClient(lambda _request, timeout, page=page: io.BytesIO(page), Pacer(), MAKER)
+            for ask in (client.read_user, client.list_tasks):
+                with self.subTest(page=page, ask=ask.__name__), self.assertRaises(HabiticaDown):
+                    ask(LOGIN)
+
+    def test_an_account_without_a_name(self):
+        user = {"auth": None, "profile": None, "stats": None}
+        self.assertEqual(read_profile(user)["username"], "Habitica")
+
 
 class HabiticaTestCase(TasksTestCase):
     """This home has Habitica, and nobody connected it yet."""
@@ -149,7 +161,8 @@ class HabiticaTestCase(TasksTestCase):
     def setUp(self):
         super().setUp()
         self.habitica = FakeHabitica(NOON)
-        self.service.services.habitica_client = make_client(self.habitica)
+        self.clock = ClockForTests()
+        self.service.services.habitica_client = make_client(self.habitica, self.clock)
 
     def connect(self, api_token=API_TOKEN, list_id=None):
         body = {
@@ -198,6 +211,15 @@ class AccountTest(HabiticaTestCase):
         self.assert_refused(400, "PUT", "/v1/habitica", body, code="habitica_refused")
         self.habitica.is_down = True
         self.assert_refused(502, "PUT", "/v1/habitica", body, code="habitica_down")
+
+    def test_nobody_waits_long_for_room_under_the_limit(self):
+        for _call in range(20):
+            self.service.services.habitica_client.read_user(LOGIN)
+        body = {"user_id": PLAYER_ID, "api_token": API_TOKEN}
+        self.assert_refused(502, "POST", "/v1/habitica/check", body, code="habitica_down")
+        body["new_tasks_list_id"] = self.list_id
+        self.assert_refused(502, "PUT", "/v1/habitica", body, code="habitica_down")
+        self.assertEqual(self.clock.seconds, 1000)
 
     def test_connecting_again_keeps_when_it_began(self):
         self.connect()

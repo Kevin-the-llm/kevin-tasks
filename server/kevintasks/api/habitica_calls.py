@@ -48,7 +48,7 @@ def post_habitica_check(request):
     _check_is_on(request)
     fields = validate.checked_fields(request.read_json(), LOGIN_CHECKS, required=LOGIN_CHECKS)
     login = HabiticaLogin(fields["user_id"], fields["api_token"])
-    client = request.services.habitica_client
+    client = request.services.habitica_client.for_waiting_person()
     profile = read_profile(_ask_habitica(client.read_user, login))
     counts = {"todo": 0, "daily": 0}
     for item in _ask_habitica(client.list_tasks, login):
@@ -70,7 +70,8 @@ def put_habitica(request):
     _check_is_on(request)
     fields = validate.checked_fields(request.read_json(), CONNECT_CHECKS, required=CONNECT_CHECKS)
     login = HabiticaLogin(fields["user_id"], fields["api_token"])
-    profile = read_profile(_ask_habitica(request.services.habitica_client.read_user, login))
+    client = request.services.habitica_client.for_waiting_person()
+    profile = read_profile(_ask_habitica(client.read_user, login))
     with request.services.database.transaction():
         _use_list(request, fields["new_tasks_list_id"])
         account = _connect(request, login, fields["new_tasks_list_id"], profile)

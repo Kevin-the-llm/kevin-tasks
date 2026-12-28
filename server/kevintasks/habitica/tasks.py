@@ -17,9 +17,10 @@ def is_own_task(item):
 def read_profile(user):
     """Returns what the app shows of an account."""
     stats = user.get("stats") or {}
-    username = user.get("auth", {}).get("local", {}).get("username")
+    login = (user.get("auth") or {}).get("local") or {}
+    profile = user.get("profile") or {}
     return {
-        "username": username or user.get("profile", {}).get("name") or "Habitica",
+        "username": login.get("username") or profile.get("name") or "Habitica",
         "level": stats.get("lvl"),
         "health": stats.get("hp"),
         "experience": stats.get("exp"),
