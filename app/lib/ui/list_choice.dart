@@ -7,22 +7,28 @@ import 'look.dart';
 import 'task_drag.dart';
 import 'widgets.dart';
 
-/// What the screen shows: the tasks with a star, every list, or one of them.
+/// What the screen shows: the tasks with a star, every list, one of them, or the
+/// Habits at Habitica.
 @immutable
 class Shown {
-  const Shown.starred() : isStarred = true, listId = null;
-  const Shown.allLists() : isStarred = false, listId = null;
-  const Shown.list(String this.listId) : isStarred = false;
+  const Shown.starred() : isStarred = true, isHabits = false, listId = null;
+  const Shown.habits() : isStarred = false, isHabits = true, listId = null;
+  const Shown.allLists() : isStarred = false, isHabits = false, listId = null;
+  const Shown.list(String this.listId) : isStarred = false, isHabits = false;
 
   final bool isStarred;
+  final bool isHabits;
   final String? listId;
 
   @override
   bool operator ==(Object other) =>
-      other is Shown && other.isStarred == isStarred && other.listId == listId;
+      other is Shown &&
+      other.isStarred == isStarred &&
+      other.isHabits == isHabits &&
+      other.listId == listId;
 
   @override
-  int get hashCode => Object.hash(isStarred, listId);
+  int get hashCode => Object.hash(isStarred, isHabits, listId);
 }
 
 /// The lists beside each other, with the starred tasks first.
@@ -55,6 +61,12 @@ class ListTabs extends StatelessWidget {
             onTap: () => onShow(const Shown.starred()),
             child: const Icon(Icons.star_border, size: 20, semanticLabel: 'Starred'),
           ),
+          if (data.habitica.isConnected)
+            _Tab(
+              isShown: shown.isHabits,
+              onTap: () => onShow(const Shown.habits()),
+              child: const Text('Habits'),
+            ),
           for (final list in data.lists)
             ListDropTarget(
               key: ValueKey(list.id),
@@ -169,6 +181,7 @@ class SideLists extends StatelessWidget {
           child: Heading('Kevin Tasks', size: 24),
         ),
         _buildRow(Icons.star_border, 'Starred', data.starredTasks.length, const Shown.starred()),
+        if (data.habitica.isConnected) _buildRow(Icons.bolt, 'Habits', null, const Shown.habits()),
         _buildRow(Icons.list, 'All lists', openCount, const Shown.allLists()),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 18, 14, 4),
@@ -192,7 +205,7 @@ class SideLists extends StatelessWidget {
     );
   }
 
-  Widget _buildRow(IconData icon, String words, int count, Shown target) => _SideRow(
+  Widget _buildRow(IconData icon, String words, int? count, Shown target) => _SideRow(
     icon: icon,
     words: words,
     count: count,
@@ -212,13 +225,16 @@ class _SideRow extends StatelessWidget {
 
   final IconData icon;
   final String words;
-  final int count;
+
+  /// Null for what has no open tasks.
+  final int? count;
   final bool isShown;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final count = this.count;
     final ink = isShown ? palette.tintInk : palette.ink;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -239,10 +255,9 @@ class _SideRow extends StatelessWidget {
             words,
             style: TextStyle(fontSize: 16, fontWeight: isShown ? FontWeight.w800 : FontWeight.w600),
           ),
-          trailing: Text(
-            '$count',
-            style: TextStyle(fontSize: 14, color: isShown ? ink : palette.soft),
-          ),
+          trailing: count == null
+              ? null
+              : Text('$count', style: TextStyle(fontSize: 14, color: isShown ? ink : palette.soft)),
           onTap: onTap,
         ),
       ),

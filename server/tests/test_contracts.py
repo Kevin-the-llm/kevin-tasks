@@ -31,6 +31,11 @@ CALLS_WITHOUT_KEY = {
     ("/v1/habitica/check", "post"),
     # The second connects the same account again.
     ("/v1/habitica", "put"),
+    # Habits are only at Habitica, and home keeps nothing of them.
+    ("/v1/habitica/habits", "post"),
+    ("/v1/habitica/habits/{id}", "patch"),
+    ("/v1/habitica/habits/{id}", "delete"),
+    ("/v1/habitica/habits/{id}/score", "post"),
 }
 
 

@@ -6,8 +6,10 @@ import '../data/tasks_data.dart';
 import '../platform/reminder_watch.dart';
 import 'add_task.dart';
 import 'day_words.dart';
+import 'habit_form.dart';
 import 'habitica_question.dart';
 import 'habitica_words.dart';
+import 'habits_page.dart';
 import 'list_choice.dart';
 import 'list_menu.dart';
 import 'list_view.dart';
@@ -61,6 +63,8 @@ class _TasksScreenState extends State<TasksScreen> {
 
   void _tellRewards() {
     for (final reward in data.habitica.takeRewards()) {
+      // The rewards of fast taps would queue up, and only the last one is news.
+      if (_chosen?.isHabits ?? false) ScaffoldMessenger.of(context).clearSnackBars();
       showReward(context, rewardWords(reward));
     }
   }
@@ -80,10 +84,12 @@ class _TasksScreenState extends State<TasksScreen> {
     );
   }
 
-  /// What to show. A phone has no page with every list, and a list can be gone.
+  /// What to show. A phone has no page with every list. A list can be gone, and so
+  /// can the Habits, with the account at Habitica.
   Shown _findShown({required bool isWide}) {
     final chosen = _chosen;
     if (chosen != null) {
+      if (chosen.isHabits && data.habitica.isConnected) return chosen;
       if (chosen.isStarred || data.findList(chosen.listId) != null) return chosen;
     }
     return isWide ? const Shown.allLists() : Shown.list(data.defaultList!.id);
@@ -136,7 +142,7 @@ class _TasksScreenState extends State<TasksScreen> {
   Widget _buildWide() {
     final shown = _findShown(isWide: true);
     return Scaffold(
-      floatingActionButton: shown.isStarred ? _buildAddButton(shown) : null,
+      floatingActionButton: shown.isStarred || shown.isHabits ? _buildAddButton(shown) : null,
       body: SafeArea(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -184,6 +190,7 @@ class _TasksScreenState extends State<TasksScreen> {
 
   Widget _buildPage(Shown shown, {required bool hasAddButton}) {
     if (shown.isStarred) return StarredPage(data: data);
+    if (shown.isHabits) return HabitsPage(data: data);
     final TaskList? list = data.findList(shown.listId);
     if (list == null) {
       return AllListsPage(data: data, onOpen: (list) => _show(Shown.list(list.id)));
@@ -198,10 +205,10 @@ class _TasksScreenState extends State<TasksScreen> {
   );
 
   Widget _buildAddButton(Shown shown) => FloatingActionButton(
-    tooltip: 'Add a task',
+    tooltip: shown.isHabits ? 'Add a Habit' : 'Add a task',
     backgroundColor: context.palette.accent,
     foregroundColor: context.palette.onAccent,
-    onPressed: () => _addTask(shown),
+    onPressed: () => shown.isHabits ? openHabitForm(context, data) : _addTask(shown),
     child: const Icon(Icons.add, size: 28),
   );
 }

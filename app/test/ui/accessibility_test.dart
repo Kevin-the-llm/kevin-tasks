@@ -1,6 +1,7 @@
 // The app for someone who uses large text, only a keyboard, or a screen reader.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kevintasks/ui/list_choice.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_for_tests.dart';
@@ -42,6 +43,12 @@ void main() {
       await tapOn(tester, find.text('Completed (1)'));
       await _checkScreen(tester);
 
+      await tapOn(tester, find.text('Habits'));
+      await _checkScreen(tester);
+      await tapOn(tester, find.text('Take the stairs'));
+      await _checkScreen(tester);
+      await tapOn(tester, find.byTooltip('Back'));
+
       await tapOn(tester, find.bySemanticsLabel('Starred'));
       await _checkScreen(tester);
 
@@ -67,7 +74,10 @@ void main() {
       final semantics = tester.ensureSemantics();
       await openDemo(tester, computerSize);
       await _checkScreen(tester);
-      await tapOn(tester, find.widgetWithText(ListTile, 'Groceries'));
+      final groceries = find.widgetWithText(ListTile, 'Groceries');
+      final side = find.descendant(of: find.byType(SideLists), matching: find.byType(Scrollable));
+      await tester.scrollUntilVisible(groceries, 100, scrollable: side);
+      await tapOn(tester, groceries);
       await _checkScreen(tester);
       semantics.dispose();
     });

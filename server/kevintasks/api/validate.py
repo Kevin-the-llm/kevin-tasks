@@ -5,6 +5,7 @@ import re
 import urllib.parse
 import uuid
 
+from ..habitica.habits import RESETS
 from ..repeats import RULE_DAY_FORMAT, read_rule
 from ..times import DAY_FORMAT, UTC_FORMAT, known_time_zones
 from .errors import bad_request
@@ -417,3 +418,29 @@ def _one_value(query, name):
     if len(values) != 1:
         raise bad_request(f"send {name} once")
     return values[0]
+
+
+HABIT_CHECKS = {
+    "title": filled_text_up_to(1024),
+    "notes": text_up_to(8192),
+    "has_plus": switch,
+    "has_minus": switch,
+    "resets": one_of(RESETS),
+    "difficulty": one_of(DIFFICULTIES),
+}
+
+
+def new_habit(body):
+    """Returns the fields of the Habit to make."""
+    return checked_fields(body, HABIT_CHECKS, required=("title",))
+
+
+def habit_change(body):
+    """Returns the fields of a Habit to change."""
+    return checked_fields(body, HABIT_CHECKS)
+
+
+def habit_direction(body):
+    """Returns which side of a Habit was tapped."""
+    checks = {"direction": one_of(("up", "down"))}
+    return checked_fields(body, checks, required=checks)["direction"]

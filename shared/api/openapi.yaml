@@ -696,6 +696,104 @@ paths:
         "404": {$ref: "#/components/responses/HabiticaOff"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/habitica/habits:
+    get:
+      summary: The person's Habits, in their order at Habitica.
+      description: >
+        Habits are only at Habitica, and home asks there each time. None of the calls
+        for them takes an Idempotency-Key, because home keeps nothing of them.
+      responses:
+        "200":
+          description: The Habits.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Habits"}
+        "400": {$ref: "#/components/responses/HabiticaRefused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/NoHabit"}
+        "502": {$ref: "#/components/responses/HabiticaDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    post:
+      summary: Make a Habit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewHabit"}
+      responses:
+        "201":
+          description: The Habit.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Habit"}
+        "400": {$ref: "#/components/responses/HabiticaRefused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/NoHabit"}
+        "502": {$ref: "#/components/responses/HabiticaDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/habitica/habits/{id}:
+    patch:
+      summary: Change some fields of a Habit.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HabitChange"}
+      responses:
+        "200":
+          description: The Habit.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Habit"}
+        "400": {$ref: "#/components/responses/HabiticaRefused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/NoHabit"}
+        "502": {$ref: "#/components/responses/HabiticaDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    delete:
+      summary: Delete a Habit. That can't be undone.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Deleted.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "400": {$ref: "#/components/responses/HabiticaRefused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/NoHabit"}
+        "502": {$ref: "#/components/responses/HabiticaDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/habitica/habits/{id}/score:
+    post:
+      summary: Tap the plus or the minus of a Habit.
+      description: >
+        It counts each time, so an app must not send it again by itself. After a lost
+        answer, the counts of the Habit say whether it arrived.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/HabitScore"}
+      responses:
+        "200":
+          description: The account with its new health, experience and gold.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Habitica"}
+        "400": {$ref: "#/components/responses/HabiticaRefused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/NoHabit"}
+        "502": {$ref: "#/components/responses/HabiticaDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
   /v1/debug-reports:
     post:
       summary: Send the app's own log, to find out what went wrong.
@@ -913,6 +1011,12 @@ components:
                     code: habitica_down}
     HabiticaOff:
       description: This home has no Habitica, so the app hides it.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: not found}
+    NoHabit:
+      description: There is no connected account, or no such Habit any more.
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
@@ -1388,6 +1492,64 @@ components:
       required: [deletes_in_habitica]
       properties:
         deletes_in_habitica: {type: boolean, description: Also delete there what came from Kevin.}
+
+    HabitResets:
+      description: When the counts start again. Habitica does that when the person opens it on a new day.
+      type: string
+      enum: [daily, weekly, monthly]
+
+    Habit:
+      type: object
+      required: [id, title, notes, has_plus, has_minus, plus_count, minus_count, resets, difficulty,
+                 is_own]
+      properties:
+        id: {type: string}
+        title: {type: string, example: Drink water}
+        notes: {type: string}
+        has_plus: {type: boolean, description: Whether doing it is good. It then has a plus.}
+        has_minus: {type: boolean, description: Whether doing it is bad. It then has a minus.}
+        plus_count: {type: integer, description: How often plus was tapped since the last reset.}
+        minus_count: {type: integer}
+        resets: {$ref: "#/components/schemas/HabitResets"}
+        difficulty: {$ref: "#/components/schemas/Difficulty"}
+        is_own:
+          type: boolean
+          description: False for a Habit of a challenge or a group, which can only be scored.
+
+    Habits:
+      type: object
+      required: [habits]
+      properties:
+        habits:
+          type: array
+          items: {$ref: "#/components/schemas/Habit"}
+
+    NewHabit:
+      type: object
+      required: [title]
+      properties:
+        title: {type: string, maxLength: 1024, example: Drink water}
+        notes: {type: string, maxLength: 8192}
+        has_plus: {type: boolean}
+        has_minus: {type: boolean}
+        resets: {$ref: "#/components/schemas/HabitResets"}
+        difficulty: {$ref: "#/components/schemas/Difficulty"}
+
+    HabitChange:
+      type: object
+      properties:
+        title: {type: string, maxLength: 1024, example: Drink water}
+        notes: {type: string, maxLength: 8192}
+        has_plus: {type: boolean}
+        has_minus: {type: boolean}
+        resets: {$ref: "#/components/schemas/HabitResets"}
+        difficulty: {$ref: "#/components/schemas/Difficulty"}
+
+    HabitScore:
+      type: object
+      required: [direction]
+      properties:
+        direction: {type: string, enum: [up, down], description: up is the plus.}
 
     NewDebugReport:
       type: object

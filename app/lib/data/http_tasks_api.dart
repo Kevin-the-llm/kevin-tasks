@@ -8,6 +8,7 @@ import 'days.dart';
 import 'debug_report.dart';
 import 'google_import.dart';
 import 'habitica.dart';
+import 'habits.dart';
 import 'models.dart';
 import 'tasks_api.dart';
 
@@ -177,6 +178,30 @@ class HttpTasksApi implements TasksApi {
   @override
   Future<void> disconnectHabitica({required bool deletesThere}) =>
       _call('DELETE', '/v1/habitica', (_) {}, body: {'deletes_in_habitica': deletesThere});
+
+  @override
+  Future<List<Habit>> habits() =>
+      _call('GET', '/v1/habitica/habits', (answer) => readList(answer['habits'], Habit.fromJson));
+
+  @override
+  Future<Habit> addHabit(Map<String, Object?> fields) =>
+      _call('POST', '/v1/habitica/habits', Habit.fromJson, body: fields);
+
+  @override
+  Future<Habit> changeHabit(String habitId, Map<String, Object?> fields) =>
+      _call('PATCH', '/v1/habitica/habits/$habitId', Habit.fromJson, body: fields);
+
+  @override
+  Future<void> deleteHabit(String habitId) =>
+      _call('DELETE', '/v1/habitica/habits/$habitId', (_) {});
+
+  @override
+  Future<Habitica> scoreHabit(String habitId, {required bool isPlus}) => _call(
+    'POST',
+    '/v1/habitica/habits/$habitId/score',
+    Habitica.fromJson,
+    body: {'direction': isPlus ? 'up' : 'down'},
+  );
 
   @override
   Future<void> sendDebugReport(NewDebugReport report) =>

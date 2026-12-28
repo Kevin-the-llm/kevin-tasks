@@ -53,6 +53,10 @@ class HabiticaClient:
         """Returns the open To Dos, the Dailies, the Habits and the rewards."""
         return _check_objects(self._call(login, "GET", "/tasks/user"))
 
+    def list_habits(self, login):
+        """Returns the Habits, in the person's order."""
+        return _check_objects(self._call(login, "GET", "/tasks/user?type=habits"))
+
     def read_task(self, login, id_or_alias):
         """Returns one task, also a finished one."""
         return _check_object(self._call(login, "GET", f"/tasks/{_quote(id_or_alias)}"))
@@ -70,7 +74,8 @@ class HabiticaClient:
         return _check_object(self._call(login, "PUT", f"/tasks/{_quote(habitica_id)}", fields))
 
     def score_task(self, login, habitica_id, direction):
-        """Ticks a task with up, or takes the tick back with down.
+        """Ticks a task with up, or takes the tick back with down. For a Habit these are
+        its plus and minus, which count each time.
 
         Returns the new stats, or None when the task was that way already."""
         try:

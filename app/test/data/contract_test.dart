@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevintasks/data/debug_report.dart';
 import 'package:kevintasks/data/habitica.dart';
+import 'package:kevintasks/data/habits.dart';
 import 'package:kevintasks/data/models.dart';
 
 const _folder = '../shared/api/examples';
@@ -14,6 +15,10 @@ const _folder = '../shared/api/examples';
 final _roundTrips = <String, Object? Function(Map<String, Object?>)>{
   'Changes': (json) => Changes.fromJson(json).toJson(),
   'Completed': (json) => CompletedPage.fromJson(json).toJson(),
+  'Habit': (json) => Habit.fromJson(json).toJson(),
+  'Habits': (json) => {
+    'habits': [for (final habit in readList(json['habits'], Habit.fromJson)) habit.toJson()],
+  },
   'List': (json) => TaskList.fromJson(json).toJson(),
   'Me': (json) => {'user': Person.fromJson(json['user'] as Map<String, Object?>).toJson()},
   'Settings': (json) => TaskSettings.fromJson(json).toJson(),
