@@ -42,8 +42,10 @@ make_phone() {
 }
 
 start_phone() {
+  # With the usual 2 GB, Android stops processes right after the start, and the
+  # test then sometimes can't connect to the app.
   "$ANDROID_HOME/emulator/emulator" -avd "$phone_name" -port 5554 \
-    -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
+    -memory 4096 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
   emulator_pid=$!
   trap stop_phone EXIT
 }

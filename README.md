@@ -22,6 +22,7 @@ What it protects, and what it can't, is in [docs/threat-model.md](docs/threat-mo
 | `server/` | The Python service (`kevintasks`), its `requirements.txt`, `requirements-dev.txt` and `tests/` |
 | `web/` | The image that serves the app's web build, built from the repo root |
 | `docs/` | The threat model |
+| `shared/api/` | The API between the app and the server (OpenAPI), with example JSON that both sides test against. Change it first |
 
 The sign-in screen and the login come from the `sign_in` package of
 kevin-shared-login. `signInSettings` in `app/lib/ui/app.dart` says what it has to know

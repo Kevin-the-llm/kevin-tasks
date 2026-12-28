@@ -1,0 +1,16 @@
+{
+  "id": "6f0f6a0e-6a53-4a43-9f0a-0d2d6f1c1b11",
+  "list_id": "b1c7a3de-0f0b-4c6e-8a55-5c1f4c1f2a22",
+  "parent_id": null,
+  "position": 1024,
+  "title": "Water the plants",
+  "notes": "",
+  "links": [],
+  "date": "2027-01-04",
+  "time": "18:00",
+  "deadline": null,
+  "rrule": "FREQ=WEEKLY;BYDAY=MO,TH",
+  "starred_at": null,
+  "completed_at": null,
+  "revision": 3
+}
