@@ -241,6 +241,8 @@ void main() {
     await tapOn(tester, find.text('Mark completed'));
     expect(find.byType(TaskDetails), findsNothing);
     expect(find.text('Undo'), findsOneWidget);
+    // The message lies over the button until it goes away.
+    await tester.pump(const Duration(seconds: 6));
     await tapOn(tester, find.text('Completed (1)'));
     await tapOn(tester, find.text('Send the school form'));
     await tapOn(tester, find.text('Reopen'));

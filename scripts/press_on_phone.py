@@ -16,6 +16,10 @@ import xml.etree.ElementTree
 SECONDS_TO_WAIT = 60
 SCREEN_FILE = "/sdcard/screen.xml"
 
+# Android itself can be too slow on a test phone that has just started. Its question
+# covers the app until someone answers it.
+SLOW_PHONE_QUESTION = "System UI isn't responding"
+
 
 def run_on_phone(arguments, *command):
     """Runs a command on the phone, and returns what it prints."""
@@ -32,13 +36,30 @@ def read_screen(arguments):
     return xml.etree.ElementTree.fromstring(screen) if screen else None
 
 
-def find_center(arguments, screen):
-    """Returns where the thing is on the screen, or None when it isn't there."""
+def find_center(screen, attribute, words):
+    """Returns where the thing with these words is on the screen, or None."""
     for node in screen.iter("node"):
-        if node.get("content-desc") == arguments.description:
+        if node.get(attribute) == words:
             left, top, right, bottom = (int(number) for number in re.findall(r"\d+", node.get("bounds")))
             return (left + right) // 2, (top + bottom) // 2
     return None
+
+
+def press(arguments, center):
+    """Presses a place on the screen."""
+    run_on_phone(arguments, "input", "tap", str(center[0]), str(center[1]))
+
+
+def wait_for_slow_phone(arguments, screen):
+    """Presses "Wait" when Android asks about itself. Returns whether it did."""
+    if find_center(screen, "text", SLOW_PHONE_QUESTION) is None:
+        return False
+    wait_button = find_center(screen, "text", "Wait")
+    if wait_button is None:
+        return False
+    print("Android was too slow, and asked whether to wait.", file=sys.stderr)
+    press(arguments, wait_button)
+    return True
 
 
 def describe_screen(screen):
@@ -63,13 +84,13 @@ def main():
     deadline = time.monotonic() + SECONDS_TO_WAIT
     while time.monotonic() < deadline:
         screen = read_screen(arguments)
-        if screen is None:
+        if screen is None or wait_for_slow_phone(arguments, screen):
             continue
-        center = find_center(arguments, screen)
+        center = find_center(screen, "content-desc", arguments.description)
         if arguments.until_gone and center is None:
             return
         if not arguments.until_gone and center is not None:
-            run_on_phone(arguments, "input", "tap", str(center[0]), str(center[1]))
+            press(arguments, center)
             return
         time.sleep(1)
     wish = "is still there" if arguments.until_gone else "is not there"

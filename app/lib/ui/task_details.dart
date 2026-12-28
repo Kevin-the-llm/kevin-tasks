@@ -138,11 +138,11 @@ class TaskDetails extends StatelessWidget {
         DateRow(data: data, task: task),
         if (task.date != null) TimeRow(data: data, task: task),
         if (!task.isRepeating) DeadlineRow(data: data, task: task),
-        if (_whyNoRepeat(task) == null) RepeatRow(data: data, task: task),
+        if (whyNoRepeat(data, task) == null) RepeatRow(data: data, task: task),
         for (final link in task.links) _LinkRow(link: link),
       ],
     ),
-    if (_whyNoRepeat(task) case final reason?) EmptyWords(reason),
+    if (whyNoRepeat(data, task) case final reason?) EmptyWords(reason),
     const SizedBox(height: 14),
     if (task.isRepeating)
       const EmptyWords("A repeating task can't have subtasks or a deadline.")
@@ -150,16 +150,6 @@ class TaskDetails extends StatelessWidget {
       // With the key, the card and its open field stay when a line above it comes or goes.
       SubtasksCard(key: const ValueKey('subtasks'), data: data, task: task),
   ];
-
-  /// Why the task can't repeat, or null when it can. A task that repeats already
-  /// always shows its rule.
-  String? _whyNoRepeat(Task task) {
-    if (task.isRepeating) return null;
-    if (task.parentId != null) return "A subtask can't repeat, or have subtasks of its own.";
-    if (data.subtasks(task).isNotEmpty) return "A task with subtasks can't repeat.";
-    if (task.deadline != null) return "A task with a deadline can't repeat.";
-    return null;
-  }
 
   /// The list, or the parent of a subtask. A subtask is always in its parent's list.
   Widget _buildPlace(BuildContext context, Task task) {

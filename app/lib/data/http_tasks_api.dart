@@ -6,8 +6,12 @@ import 'package:kevin_sign_in/kevin_sign_in.dart';
 import 'app_log.dart';
 import 'days.dart';
 import 'debug_report.dart';
+import 'google_import.dart';
 import 'models.dart';
 import 'tasks_api.dart';
+
+/// Google hands over a hundred tasks at a time, so a long list takes a while.
+const _googleTimeout = Duration(minutes: 2);
 
 class HttpTasksApi implements TasksApi {
   HttpTasksApi(this.session);
@@ -116,6 +120,24 @@ class HttpTasksApi implements TasksApi {
   }
 
   @override
+  Future<List<GoogleList>> googleLists(String accessToken) => _call(
+    'POST',
+    '/v1/google/lists',
+    (answer) => readList(answer['lists'], GoogleList.fromJson),
+    body: {'access_token': accessToken},
+    timeout: _googleTimeout,
+  );
+
+  @override
+  Future<GoogleImportReport> importGoogleList(String accessToken, String googleListId) => _call(
+    'POST',
+    '/v1/google/import',
+    GoogleImportReport.fromJson,
+    body: {'access_token': accessToken, 'google_list_id': googleListId},
+    timeout: _googleTimeout,
+  );
+
+  @override
   Future<void> sendDebugReport(NewDebugReport report) =>
       _call('POST', '/v1/debug-reports', (_) {}, body: report.toJson());
 
@@ -126,8 +148,9 @@ class HttpTasksApi implements TasksApi {
     T Function(Map<String, Object?>) read, {
     Object? body,
     String? key,
+    Duration timeout = const Duration(seconds: 30),
   }) async {
-    final response = await _send(method, path, body, key);
+    final response = await _send(method, path, body, key, timeout);
     final answer = _readAnswer(response);
     const notReadable = TasksRefused(
       "This app and the tasks server don't fit together. Update both.",
@@ -143,7 +166,13 @@ class HttpTasksApi implements TasksApi {
     }
   }
 
-  Future<HomeResponse> _send(String method, String path, Object? body, String? key) async {
+  Future<HomeResponse> _send(
+    String method,
+    String path,
+    Object? body,
+    String? key,
+    Duration timeout,
+  ) async {
     // Without what follows, which can be an id.
     final facts = {'method': method, 'path': '/${Uri.parse(path).pathSegments.take(2).join('/')}'};
     try {
@@ -152,6 +181,7 @@ class HttpTasksApi implements TasksApi {
         path,
         body: body,
         headers: {'Accept': 'application/json', 'Idempotency-Key': ?key},
+        timeout: timeout,
       );
       logEvent('call', {...facts, 'status': response.status});
       return response;

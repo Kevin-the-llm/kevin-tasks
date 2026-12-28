@@ -62,6 +62,7 @@ class TasksData extends ChangeNotifier {
   final _nextOlder = <String, String?>{};
 
   final _refusals = <String>[];
+  final _toCheck = <String>[];
 
   /// The last call home. They go one after another.
   Future<void> _lastCall = Future.value();
@@ -175,6 +176,29 @@ class TasksData extends ChangeNotifier {
     return reminders..sort((one, other) => one.at.compareTo(other.at));
   }
 
+  /// The open tasks from Google whose time, repeat and star the person wants to
+  /// check, in the order that they came in.
+  List<Task> get tasksToCheck {
+    final tasks = <Task>[];
+    for (final taskId in _toCheck) {
+      final task = findTask(taskId);
+      if (task != null && !task.isCompleted) tasks.add(task);
+    }
+    return tasks;
+  }
+
+  Future<void> addToCheck(List<String> taskIds) {
+    _toCheck.addAll(taskIds);
+    return _cache.writeToCheck(_toCheck);
+  }
+
+  /// The person has checked them all.
+  Future<void> forgetToCheck() {
+    _toCheck.clear();
+    _drawAgain();
+    return _cache.writeToCheck(_toCheck);
+  }
+
   /// How many changes home doesn't have yet.
   int get waitingCount => _outbox.waiting.length;
 
@@ -218,6 +242,7 @@ class TasksData extends ChangeNotifier {
   Future<void> _openCopy() async {
     final state = await _cache.readState();
     _outbox.addKept(await _cache.readOutbox());
+    _toCheck.addAll(await _cache.readToCheck());
     if (state != null) {
       settings = state.settings;
       _home.replaceLists(state.lists);

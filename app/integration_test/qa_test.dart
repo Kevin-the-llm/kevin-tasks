@@ -176,6 +176,18 @@ Future<void> _changeSettings(WidgetTester tester) async {
   await _waitFor(tester, find.text('New York'));
 }
 
+/// Brings in the lists that the demo has at Google, and leaves the check for later.
+Future<void> _importFromGoogle(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('Import from Google Tasks'));
+  await _tapWhenShown(tester, find.widgetWithText(FilledButton, 'Import'));
+  await _waitFor(tester, find.text('Put the bins out'));
+  await _tapWhenShown(tester, find.widgetWithText(InputChip, 'Star'));
+  await _waitFor(tester, find.text('1 of 1 changed'));
+  await _tapWhenShown(tester, find.text('Later'));
+  await _tapWhenShown(tester, find.text('Close'));
+  await _waitFor(tester, find.text('Check imported tasks (1)'));
+}
+
 /// Signs out in the settings, which goes back to the sign-in screen.
 Future<void> _signOut(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Sign out'));
@@ -194,6 +206,7 @@ void main() {
     await _moveTaskDown(tester, 'Call Ana');
     await _finishTask(tester, 'Call Ana');
     await _changeSettings(tester);
+    await _importFromGoogle(tester);
     await _signOut(tester);
     _report(null);
     // The test fails if the page still holds this at the end.

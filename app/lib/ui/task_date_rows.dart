@@ -141,12 +141,46 @@ class DeadlineRow extends StatelessWidget {
   }
 }
 
-/// How a task repeats, with a menu of the common ways.
+/// Why a task can't repeat, or null when it can. A task that repeats already always
+/// shows its rule.
+String? whyNoRepeat(TasksData data, Task task) {
+  if (task.isRepeating) return null;
+  if (task.parentId != null) return "A subtask can't repeat, or have subtasks of its own.";
+  if (data.subtasks(task).isNotEmpty) return "A task with subtasks can't repeat.";
+  if (task.deadline != null) return "A task with a deadline can't repeat.";
+  return null;
+}
+
+/// How a task repeats.
 class RepeatRow extends StatelessWidget {
   const RepeatRow({super.key, required this.data, required this.task});
 
   final TasksData data;
   final Task task;
+
+  @override
+  Widget build(BuildContext context) => RepeatMenu(
+    data: data,
+    task: task,
+    buildButton: (words, onPressed) => FormRow(
+      icon: Icons.repeat,
+      label: 'Repeat',
+      onTap: onPressed,
+      trailing: const FormIcon(Icons.keyboard_arrow_down),
+      child: Text(words ?? "Doesn't repeat"),
+    ),
+  );
+}
+
+/// A button that opens a menu of the common ways to repeat.
+class RepeatMenu extends StatelessWidget {
+  const RepeatMenu({super.key, required this.data, required this.task, required this.buildButton});
+
+  final TasksData data;
+  final Task task;
+
+  /// Gets the words for the rule, or null for a task that doesn't repeat.
+  final Widget Function(String? words, VoidCallback onPressed) buildButton;
 
   /// The first day. A task without a date gets one when it starts to repeat.
   DateTime get _start => task.date ?? data.today;
@@ -181,12 +215,9 @@ class RepeatRow extends StatelessWidget {
           ),
         MenuItemButton(onPressed: () => _pickOwnRule(context), child: const Text('Custom…')),
       ],
-      builder: (context, menu, _) => FormRow(
-        icon: Icons.repeat,
-        label: 'Repeat',
-        onTap: () => menu.isOpen ? menu.close() : menu.open(),
-        trailing: const FormIcon(Icons.keyboard_arrow_down),
-        child: Text(rrule == null ? "Doesn't repeat" : repeatWords(rrule, _start)),
+      builder: (context, menu, _) => buildButton(
+        rrule == null ? null : repeatWords(rrule, _start),
+        () => menu.isOpen ? menu.close() : menu.open(),
       ),
     );
   }
