@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.4.0...v0.5.0) (2026-12-28)
+
+
+### Features
+
+* add a widget for the home screen, and take shared text ([#19](https://github.com/Kevin-the-llm/kevin-tasks/issues/19)) ([8804e4f](https://github.com/Kevin-the-llm/kevin-tasks/commit/8804e4faefc86a39e64aedd397258cf0c3d0fea7))
+
 ## [0.4.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.3.0...v0.4.0) (2026-12-28)
 
 
