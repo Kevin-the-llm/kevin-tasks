@@ -22,6 +22,17 @@ def not_found():
     return ApiError(404, "not found")
 
 
+REFUSALS = {
+    "default_list": "Your default list can't be deleted.",
+    "too_many": "There is no room for more.",
+}
+
+
+def refused(code):
+    """The change does not fit with what is there. The app knows the code."""
+    return ApiError(409, REFUSALS[code], code=code)
+
+
 def sign_in_again():
     """The login is missing, expired or not one of the owners'."""
     return ApiError(401, "sign in again")

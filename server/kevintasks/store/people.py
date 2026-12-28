@@ -20,15 +20,13 @@ class PeopleStore:
         return self._saved_name(person.id) == person.name
 
     def remember(self, person):
-        """Keeps a person who signed in. Returns whether it is their first time."""
-        is_new = self._saved_name(person.id) is None
+        """Keeps a person who signed in. They may have another name now."""
         sealed_data = self.database.seal_json({"name": person.name}, _data_place(person.id))
         with self.database.transaction():
             self.database.execute(
                 "INSERT INTO people (user_id, first_seen, data) VALUES (?, ?, ?) "
                 "ON CONFLICT (user_id) DO UPDATE SET data = excluded.data",
                 (person.id, int(time.time()), sealed_data))
-        return is_new
 
     def _saved_name(self, user_id):
         """Returns the name kept for a person, or None for a new one."""

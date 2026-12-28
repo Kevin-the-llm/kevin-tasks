@@ -1,6 +1,7 @@
 """Checks what the app sends. Every error message is safe to show."""
 
 import datetime
+import uuid
 
 from ..times import known_time_zones
 from .errors import bad_request
@@ -8,6 +9,8 @@ from .errors import bad_request
 LONGEST_KEY = 100
 MOST_LOG_LINES = 1000
 LONGEST_LOG_LINE = 500
+
+LIST_SORTS = ("mine", "date", "deadline", "starred", "title")
 
 
 def json_object(body):
@@ -52,6 +55,35 @@ def text_up_to(longest):
     return check
 
 
+def filled_text_up_to(longest):
+    """Makes a check for text that says something."""
+    check_text = text_up_to(longest)
+
+    def check(name, value):
+        if not check_text(name, value).strip():
+            raise bad_request(f"{name} must not be empty")
+        return value.strip()
+    return check
+
+
+def app_made_id(name, value):
+    """The field must be a UUID in small letters, which the app makes."""
+    try:
+        is_uuid = str(uuid.UUID(value)) == value
+    except (TypeError, ValueError, AttributeError):
+        is_uuid = False
+    if not is_uuid:
+        raise bad_request(f"{name} must be a UUID")
+    return value
+
+
+def optional_id(name, value):
+    """The field must be a UUID or null."""
+    if value is None:
+        return None
+    return app_made_id(name, value)
+
+
 def clock_time(name, value):
     """The field must be a clock time like 18:00."""
     try:
@@ -87,6 +119,29 @@ def checked_fields(body, checks, required=()):
         if name in body:
             fields[name] = check(name, body[name])
     return fields
+
+
+LIST_CHECKS = {
+    "title": filled_text_up_to(200),
+    "sort": one_of(LIST_SORTS),
+}
+
+
+def new_list(body):
+    """Returns the id and the title of the list to make."""
+    checks = {"id": app_made_id, "title": LIST_CHECKS["title"]}
+    return checked_fields(body, checks, required=checks)
+
+
+def list_change(body):
+    """Returns the fields of a list to change."""
+    return checked_fields(body, LIST_CHECKS)
+
+
+def list_move(body):
+    """Returns the id of the list that comes right before, or None."""
+    checks = {"previous_id": optional_id}
+    return checked_fields(body, checks, required=checks)["previous_id"]
 
 
 def new_debug_report(body):

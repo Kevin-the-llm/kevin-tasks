@@ -16,6 +16,7 @@ from .store.changes import ChangeStore
 from .store.crypto import Keyring
 from .store.database import Database
 from .store.debug_reports import DebugReportStore
+from .store.lists import ListStore
 from .store.people import PeopleStore
 from .times import known_time_zones
 
@@ -57,6 +58,7 @@ def make_services(environment):
         auth=auth,
         database=database,
         people=PeopleStore(database, changes, time_zone),
+        lists=ListStore(database, changes),
         changes=changes,
         answers=AnswerStore(database),
         debug_reports=DebugReportStore(find_debug_folder(environment)),
