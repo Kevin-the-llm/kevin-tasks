@@ -3,6 +3,8 @@
 There are gaps between them, so that moving one thing changes only that thing.
 """
 
+from .problems import NotFound
+
 STEP = 1024
 
 
@@ -21,6 +23,22 @@ def position_after(previous, following):
     if middle == previous:
         return None
     return middle
+
+
+def place_after(others, previous_id):
+    """Returns the position between previous_id and what follows it, or None without
+    room. others are lists or tasks in their order. None as previous_id means first."""
+    previous_position = None
+    following = others
+    if previous_id is not None:
+        ids = [other.id for other in others]
+        if previous_id not in ids:
+            raise NotFound()
+        index = ids.index(previous_id)
+        previous_position = others[index].position
+        following = others[index + 1:]
+    following_position = following[0].position if following else None
+    return position_after(previous_position, following_position)
 
 
 def spread_out(ids):

@@ -18,6 +18,13 @@ def known_time_zones():
     return frozenset(zoneinfo.available_timezones())
 
 
+def format_seconds(seconds):
+    """Writes a moment that is in seconds, or None, in the API's form."""
+    if seconds is None:
+        return None
+    return format_utc(datetime.datetime.fromtimestamp(seconds, datetime.UTC))
+
+
 def format_utc(moment):
     """Writes a moment in the API's form."""
     return moment.astimezone(datetime.UTC).strftime(UTC_FORMAT)
