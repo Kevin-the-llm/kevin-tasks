@@ -9,7 +9,7 @@ import 'look.dart';
 void showMessage(BuildContext context, String message) {
   final messenger = ScaffoldMessenger.of(context);
   messenger
-    ..hideCurrentSnackBar()
+    ..clearSnackBars()
     ..showSnackBar(SnackBar(content: Text(message), width: _messageWidth(messenger)));
 }
 
@@ -21,7 +21,7 @@ double _messageWidth(ScaffoldMessengerState messenger) =>
 /// messenger, because the screen that did it may be closed by now.
 void showUndo(ScaffoldMessengerState messenger, String message, VoidCallback onUndo) {
   messenger
-    ..hideCurrentSnackBar()
+    ..clearSnackBars()
     ..showSnackBar(
       SnackBar(
         content: Text(message),
@@ -31,6 +31,25 @@ void showUndo(ScaffoldMessengerState messenger, String message, VoidCallback onU
         action: SnackBarAction(label: 'Undo', onPressed: onUndo),
       ),
     );
+}
+
+/// Says what a finished task brought in Habitica. Waits until a message with Undo is
+/// gone, because the person may still need that.
+void showReward(BuildContext context, String words) {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.showSnackBar(
+    SnackBar(
+      content: Row(
+        spacing: 12,
+        children: [
+          Icon(Icons.bolt, color: Theme.of(context).snackBarTheme.actionTextColor),
+          Expanded(child: Text(words)),
+        ],
+      ),
+      width: _messageWidth(messenger),
+      duration: const Duration(seconds: 3),
+    ),
+  );
 }
 
 /// The look of a card. Long lists draw it behind their rows.

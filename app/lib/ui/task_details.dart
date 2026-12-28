@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../data/tasks_api.dart';
 import '../data/tasks_data.dart';
 import '../platform/link_opener.dart';
+import 'difficulty_card.dart';
 import 'form_rows.dart';
 import 'list_view.dart';
 import 'look.dart';
@@ -144,6 +145,10 @@ class TaskDetails extends StatelessWidget {
     ),
     if (whyNoRepeat(data, task) case final reason?) EmptyWords(reason),
     const SizedBox(height: 14),
+    if (data.isInHabitica(task)) ...[
+      DifficultyCard(data: data, task: task),
+      const SizedBox(height: 14),
+    ],
     if (task.isRepeating) const EmptyWords("A repeating task can't have a deadline."),
     if (task.parentId == null)
       // With the key, the card and its open field stay when a line above it comes or goes.

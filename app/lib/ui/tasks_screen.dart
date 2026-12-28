@@ -6,6 +6,8 @@ import '../data/tasks_data.dart';
 import '../platform/reminder_watch.dart';
 import 'add_task.dart';
 import 'day_words.dart';
+import 'habitica_question.dart';
+import 'habitica_words.dart';
 import 'list_choice.dart';
 import 'list_menu.dart';
 import 'list_view.dart';
@@ -42,17 +44,25 @@ class _TasksScreenState extends State<TasksScreen> {
   void initState() {
     super.initState();
     data.addListener(_tellRefusals);
+    data.addListener(_tellRewards);
   }
 
   @override
   void dispose() {
     data.removeListener(_tellRefusals);
+    data.removeListener(_tellRewards);
     super.dispose();
   }
 
   void _tellRefusals() {
     final refusals = data.takeRefusals();
     if (refusals.isNotEmpty) showMessage(context, refusals.toSet().join('\n'));
+  }
+
+  void _tellRewards() {
+    for (final reward in data.habitica.takeRewards()) {
+      showReward(context, rewardWords(reward));
+    }
   }
 
   void _show(Shown shown) => setState(() => _chosen = shown);
@@ -159,13 +169,14 @@ class _TasksScreenState extends State<TasksScreen> {
     );
   }
 
-  /// What lies over the page: that home is away, and reminders.
+  /// What lies over the page: that home is away, questions, and reminders.
   Widget _buildBanners() {
     final ringer = widget.ringer;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _AwayBanner(data: data),
+        HabiticaBanner(data: data),
         if (ringer != null) ReminderBanner(data: data, ringer: ringer),
       ],
     );

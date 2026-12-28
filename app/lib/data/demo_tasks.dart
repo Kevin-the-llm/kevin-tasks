@@ -2,6 +2,7 @@
 // and a star.
 import 'days.dart';
 import 'google_import.dart';
+import 'habitica.dart';
 import 'models.dart';
 
 const demoTimeZone = 'Europe/Paris';
@@ -13,6 +14,24 @@ const demoLists = [
   TaskList(id: _tasks, title: 'My Tasks', position: 1024, isDefault: true),
   TaskList(id: _groceries, title: 'Groceries', position: 2048),
 ];
+
+/// The demo's account at Habitica.
+Habitica demoHabitica(DateTime now) => Habitica(
+  state: HabiticaState.on,
+  username: 'alex',
+  level: 14,
+  health: 42,
+  experience: 180,
+  gold: 87,
+  newTasksListId: _tasks,
+  lastSyncAt: now.subtract(const Duration(minutes: 2)),
+  notCopied: const [
+    NotCopied(
+      title: 'Stretch on the 1st and the 15th',
+      reason: "It repeats on several days of the month, which isn't possible here.",
+    ),
+  ],
+);
 
 /// The tasks around [today], the last one first, because a new one goes on top.
 List<Map<String, Object?>> demoTasksAround(DateTime today) => [

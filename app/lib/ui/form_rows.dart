@@ -2,6 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'look.dart';
+import 'widgets.dart';
 
 /// A white card with a line between its rows.
 class FormCard extends StatelessWidget {
@@ -146,4 +147,53 @@ class FormChoice<T> extends StatelessWidget {
       child: Text(choices[value] ?? ''),
     ),
   );
+}
+
+/// A small title over a card.
+class CardHeading extends StatelessWidget {
+  const CardHeading(this.words, {super.key});
+
+  final String words;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 4, bottom: 8),
+    child: Heading(words, size: 15, colour: context.palette.soft),
+  );
+}
+
+/// Something that is on or off. The whole row turns it.
+class SwitchRow extends StatelessWidget {
+  const SwitchRow({
+    super.key,
+    required this.words,
+    this.note,
+    required this.isOn,
+    required this.onChanged,
+  });
+
+  final String words;
+
+  /// Smaller words below.
+  final String? note;
+  final bool isOn;
+
+  /// Null when it can't be turned now.
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final note = this.note, onChanged = this.onChanged;
+    return MergeSemantics(
+      child: FormRow(
+        hasMarkSpace: false,
+        onTap: onChanged == null ? null : () => onChanged(!isOn),
+        trailing: Switch(value: isOn, onChanged: onChanged),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [Text(words), if (note != null) FormLabel(note)],
+        ),
+      ),
+    );
+  }
 }
