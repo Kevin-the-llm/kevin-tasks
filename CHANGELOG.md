@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.8.0...v0.9.0) (2026-12-28)
+
+
+### Features
+
+* use your Habits from Habitica, once an account is connected ([#34](https://github.com/Kevin-the-llm/kevin-tasks/issues/34)) ([78d2079](https://github.com/Kevin-the-llm/kevin-tasks/commit/78d2079e1bf8a0426b661faeefe6fb33f378837a))
+
 ## [0.8.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.7.0...v0.8.0) (2026-12-28)
 
 
