@@ -200,10 +200,9 @@ Future<void> _connectHabitica(WidgetTester tester) async {
   );
   await _tapWhenShown(tester, find.text('Disconnect'));
   await _tapWhenShown(tester, find.text('Leave them there'));
-  const madeUpId = '11111111-1111-4111-8111-111111111111';
-  await _type(tester, find.widgetWithText(TextField, 'User ID'), madeUpId);
-  await _type(tester, find.widgetWithText(TextField, 'API token'), madeUpId);
-  await _tapWhenShown(tester, find.text('Check'));
+  await _type(tester, find.widgetWithText(TextField, 'Username or email'), 'alex');
+  await _type(tester, find.widgetWithText(TextField, 'Password'), 'made up');
+  await _tapWhenShown(tester, find.text('Log in with Habitica'));
   await _tapWhenShown(tester, find.text('Connect'));
   await _waitFor(tester, find.text('Lists in Habitica'));
   await _tapWhenShown(tester, find.byTooltip('Back'));

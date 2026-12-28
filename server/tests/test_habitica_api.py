@@ -23,7 +23,7 @@ from kevintasks.store.changes import ChangeStore
 from kevintasks.store.crypto import Keyring
 from kevintasks.store.database import Database
 from kevintasks.store.habitica_accounts import HabiticaAccount, HabiticaAccountStore
-from tests.fake_habitica import API_TOKEN, MAKER, PLAYER_ID, FakeHabitica
+from tests.fake_habitica import API_TOKEN, MAKER, PASSWORD, PLAYER_ID, FakeHabitica
 from tests.service_for_tests import STORE_KEY
 from tests.test_tasks_api import BREAD, GROCERIES_ID, HOTEL, MILK, TRIP, TasksTestCase
 
@@ -114,6 +114,18 @@ class ClientTest(unittest.TestCase):
         with self.assertRaises(HabiticaRefused):
             self.client.score_task(wrong_login, item["id"], "up")
 
+    def test_a_password_gives_the_login(self):
+        self.assertEqual(self.client.log_in("alex", PASSWORD), LOGIN)
+        self.assertEqual(self.client.log_in("alex@example.com", PASSWORD), LOGIN)
+        with self.assertRaises(HabiticaRefused):
+            self.client.log_in("alex", "wrong")
+
+    def test_an_answer_to_a_password_without_a_token(self):
+        page = b'{"data": {"id": "x"}}'
+        client = HabiticaClient(lambda _request, timeout: io.BytesIO(page), Pacer(), MAKER)
+        with self.assertRaises(HabiticaDown):
+            client.log_in("alex", PASSWORD)
+
     def test_an_alias_that_is_in_use(self):
         self.habitica.add("Milk", alias="kevin-1")
         with self.assertRaises(HabiticaInvalid):
@@ -191,8 +203,8 @@ class AccountTest(HabiticaTestCase):
         self.service.services.habitica_client = None
         for method, path in (
                 ("GET", "/v1/habitica"), ("PUT", "/v1/habitica"), ("PATCH", "/v1/habitica"),
-                ("DELETE", "/v1/habitica"), ("POST", "/v1/habitica/check"),
-                ("POST", "/v1/habitica/missing")):
+                ("DELETE", "/v1/habitica"), ("POST", "/v1/habitica/login"),
+                ("POST", "/v1/habitica/check"), ("POST", "/v1/habitica/missing")):
             with self.subTest(method=method, path=path):
                 self.assert_refused(404, method, path, None if method == "GET" else {})
 
@@ -228,6 +240,38 @@ class AccountTest(HabiticaTestCase):
         self.assert_refused(400, "PUT", "/v1/habitica", body, code="habitica_refused")
         self.habitica.is_down = True
         self.assert_refused(502, "PUT", "/v1/habitica", body, code="habitica_down")
+
+    def test_logging_in_with_a_password(self):
+        body = {"username": " alex ", "password": PASSWORD}
+        login = self.call_ok("POST", "/v1/habitica/login", body, schema="HabiticaLogin")
+        self.assertEqual(login, {"user_id": PLAYER_ID, "api_token": API_TOKEN})
+        self.call_ok("POST", "/v1/habitica/check", login, schema="HabiticaCheck")
+        self.assertEqual(self.call_ok("GET", "/v1/habitica", schema="Habitica")["state"], "off")
+
+    def test_a_password_goes_to_habitica_as_it_was_typed(self):
+        body = {"username": "alex", "password": f" {PASSWORD}"}
+        self.assert_refused(400, "POST", "/v1/habitica/login", body, code="habitica_refused")
+
+    def test_a_password_that_habitica_refuses(self):
+        path = "/v1/habitica/login"
+        body = {"username": "alex", "password": "wrong"}
+        self.assert_refused(400, "POST", path, body, code="habitica_refused")
+        self.assert_refused(400, "POST", path, {"username": "alex", "password": " "})
+        self.habitica.next_errors = [400]
+        self.assert_refused(400, "POST", path, body, code="habitica_refused")
+        self.habitica.is_down = True
+        self.assert_refused(502, "POST", path, body, code="habitica_down")
+
+    def test_the_password_is_in_no_answer_and_no_log(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            for password in (PASSWORD, "wrong password"):
+                body = {"username": "alex", "password": password}
+                answer = self.service.call("POST", "/v1/habitica/login", body)
+                self.assertNotIn(password, json.dumps(answer))
+                self.assertNotIn(password, output.getvalue())
+        self.assertIn("/v1/habitica/login", output.getvalue())
+        self.assertNotIn(API_TOKEN, output.getvalue())
 
     def test_nobody_waits_long_for_room_under_the_limit(self):
         for _call in range(20):
@@ -286,7 +330,7 @@ class AccountTest(HabiticaTestCase):
         self.connect()
         self.assertGreater(self.call_ok("GET", "/v1/sync")["cursor"], cursor)
 
-    def test_the_token_is_in_no_answer_and_no_log(self):
+    def test_connecting_puts_the_token_in_no_answer_and_no_log(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
             answers = [

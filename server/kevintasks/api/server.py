@@ -54,6 +54,7 @@ CALLS_WITHOUT_KEY = (
     debug_calls.post_debug_report,
     google_calls.post_google_lists,
     google_calls.post_google_import,
+    habitica_calls.post_habitica_login,
     habitica_calls.post_habitica_check,
     habitica_calls.put_habitica,
     *habit_calls.WRITES,

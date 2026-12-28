@@ -80,6 +80,12 @@ def filled_text_up_to(longest):
     return check
 
 
+def password(name, value):
+    """The field must be a password. It stays as it was typed."""
+    filled_text_up_to(1024)(name, value)
+    return value
+
+
 def app_made_id(name, value):
     """The field must be a UUID in small letters, which the app makes."""
     try:

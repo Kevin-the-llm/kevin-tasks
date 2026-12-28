@@ -16,6 +16,7 @@ API_PATH = "https://habitica.com/api/v3"
 WEEKDAYS = ("m", "t", "w", "th", "f", "s", "su")
 PLAYER_ID = "11111111-1111-4111-8111-111111111111"
 API_TOKEN = "22222222-2222-4222-8222-222222222222"
+PASSWORD = "correct horse"
 MAKER = "33333333-3333-4333-8333-333333333333-KevinTasks"
 
 # What a player loses for a Daily that was missed.
@@ -54,6 +55,8 @@ class FakeHabitica:
             raise OSError("Habitica is down")
         if self.next_errors:
             raise make_http_error(self.next_errors.pop(0))
+        if path == "/user/auth/local/login":
+            return make_answer(self._log_in(json.loads(request.data)))
         login = (request.get_header("X-api-user"), request.get_header("X-api-key"))
         if login != (PLAYER_ID, API_TOKEN):
             raise make_http_error(401)
@@ -63,7 +66,13 @@ class FakeHabitica:
             data = [item for item in self.items.values() if item["type"] == "habit"]
         else:
             data = self._answer(request.method, parts, body)
-        return io.BytesIO(json.dumps({"success": True, "data": data}).encode())
+        return make_answer(data)
+
+    def _log_in(self, body):
+        """Answers a username or email and its password with the player's token."""
+        if body["username"] not in ("alex", "alex@example.com") or body["password"] != PASSWORD:
+            raise make_http_error(401)
+        return {"id": PLAYER_ID, "apiToken": API_TOKEN, "newUser": False, "username": "alex"}
 
     def _answer(self, method, parts, body):
         """Finds the call for a path."""
@@ -251,6 +260,11 @@ def is_due(daily, day, zone):
 def write_moment(moment):
     """Writes a moment as Habitica does."""
     return moment.astimezone(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+def make_answer(data):
+    """Returns an answer like Habitica's."""
+    return io.BytesIO(json.dumps({"success": True, "data": data}).encode())
 
 
 def make_http_error(status):

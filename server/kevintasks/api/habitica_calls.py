@@ -16,8 +16,15 @@ from ..habitica.tasks import DAILY, is_own_task, read_profile
 from ..store.habitica_accounts import ASKS, LEAVING, ON, UNREACHABLE, HabiticaAccount
 from ..times import day_in_zone, format_seconds
 from . import validate
-from .errors import bad_request, habitica_down, habitica_refused, not_found
+from .errors import (
+    bad_request,
+    habitica_down,
+    habitica_password_refused,
+    habitica_refused,
+    not_found,
+)
 
+PASSWORD_CHECKS = {"username": validate.filled_text_up_to(320), "password": validate.password}
 LOGIN_CHECKS = {"user_id": validate.app_made_id, "api_token": validate.app_made_id}
 CONNECT_CHECKS = {**LOGIN_CHECKS, "new_tasks_list_id": validate.app_made_id}
 CHANGE_CHECKS = {"new_tasks_list_id": validate.app_made_id}
@@ -45,6 +52,21 @@ def get_habitica(request):
     if account is not None and account.state in (ON, UNREACHABLE):
         request.services.habitica_syncer.ask_for_round(account)
     return 200, account_json(account)
+
+
+def post_habitica_login(request):
+    """POST /v1/habitica/login"""
+    check_is_on(request)
+    fields = validate.checked_fields(
+        request.read_json(), PASSWORD_CHECKS, required=PASSWORD_CHECKS)
+    client = request.services.habitica_client.for_waiting_person()
+    try:
+        login = client.log_in(fields["username"], fields["password"])
+    except (HabiticaInvalid, HabiticaRefused):
+        raise habitica_password_refused() from None
+    except (HabiticaBusy, HabiticaDown, HabiticaNotFound):
+        raise habitica_down() from None
+    return 200, {"user_id": login.user_id, "api_token": login.api_token}
 
 
 def post_habitica_check(request):
@@ -193,6 +215,7 @@ ROUTES = [
     ("PUT", "/v1/habitica", put_habitica),
     ("PATCH", "/v1/habitica", patch_habitica),
     ("DELETE", "/v1/habitica", delete_habitica),
+    ("POST", "/v1/habitica/login", post_habitica_login),
     ("POST", "/v1/habitica/check", post_habitica_check),
     ("POST", "/v1/habitica/missing", post_habitica_missing),
 ]

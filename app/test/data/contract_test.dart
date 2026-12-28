@@ -41,6 +41,7 @@ const _readInPart = {
   'GoogleLists',
   'Habitica',
   'HabiticaCheck',
+  'HabiticaLogin',
   'ServiceTasks',
   'ZoneList',
 };

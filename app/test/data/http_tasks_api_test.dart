@@ -104,6 +104,12 @@ void main() {
     final fields = {'user_id': 'u', 'api_token': 't'}, list = {'new_tasks_list_id': 'a'};
     await check('Habitica', 'GET /v1/habitica', api.habitica);
     await check(
+      'HabiticaLogin',
+      'POST /v1/habitica/login',
+      () => api.logInToHabitica(const HabiticaPassword(username: 'alex', password: 'p')),
+      body: {'username': 'alex', 'password': 'p'},
+    );
+    await check(
       'HabiticaCheck',
       'POST /v1/habitica/check',
       () => api.checkHabitica(login),

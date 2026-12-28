@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/habitica.dart';
 import '../data/models.dart';
+import '../data/tasks_api.dart';
 import '../data/tasks_data.dart';
 import 'form_rows.dart';
 import 'habitica_words.dart';
@@ -14,7 +15,7 @@ import 'widgets.dart';
 /// How Habitica writes a user ID and an API token.
 final _loginPattern = RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$');
 
-/// Asks for the login, and checks it.
+/// Asks how to get into the account, and checks it.
 class ConnectForm extends StatefulWidget {
   const ConnectForm({super.key, required this.data});
 
@@ -25,17 +26,50 @@ class ConnectForm extends StatefulWidget {
 }
 
 class _ConnectFormState extends State<ConnectForm> {
+  final _username = TextEditingController();
+  final _password = TextEditingController();
   final _userId = TextEditingController();
   final _apiToken = TextEditingController();
+  bool _usesToken = false;
   bool _isBusy = false;
 
   TasksData get data => widget.data;
 
   @override
   void dispose() {
+    _username.dispose();
+    _password.dispose();
     _userId.dispose();
     _apiToken.dispose();
     super.dispose();
+  }
+
+  Future<void> _logIn() async {
+    final username = _username.text.trim();
+    if (username.isEmpty || _password.text.isEmpty) {
+      showMessage(context, 'Type your Habitica username and password.');
+      return;
+    }
+    setState(() => _isBusy = true);
+    final password = HabiticaPassword(username: username, password: _password.text);
+    final login = await askHome(context, () => _tradePassword(password));
+    if (login != null && mounted) {
+      _password.clear();
+      await _check(login);
+    }
+    if (mounted) setState(() => _isBusy = false);
+  }
+
+  /// A server from before this call answers that there is no such thing.
+  Future<HabiticaLogin> _tradePassword(HabiticaPassword password) async {
+    try {
+      return await data.habitica.logIn(password);
+    } on TasksRefused catch (refusal) {
+      if (!refusal.isMissing) rethrow;
+      throw const TasksRefused(
+        'Your Kevin server needs an update for this. Until then, use your API token.',
+      );
+    }
   }
 
   /// What was typed, or null when that can't be a login.
@@ -46,16 +80,20 @@ class _ConnectFormState extends State<ConnectForm> {
     return HabiticaLogin(userId: userId, apiToken: apiToken);
   }
 
-  Future<void> _check() async {
+  Future<void> _checkToken() async {
     final login = _readLogin();
     if (login == null) {
       showMessage(context, 'Copy both from Habitica. Each has 36 letters, numbers and dashes.');
       return;
     }
     setState(() => _isBusy = true);
+    await _check(login);
+    if (mounted) setState(() => _isBusy = false);
+  }
+
+  Future<void> _check(HabiticaLogin login) async {
     final check = await askHome(context, () => data.habitica.check(login));
     if (check != null && mounted) await _goOn(login, check);
-    if (mounted) setState(() => _isBusy = false);
   }
 
   /// A new token for the same account changes nothing else, so nothing is asked.
@@ -82,36 +120,84 @@ class _ConnectFormState extends State<ConnectForm> {
         'Tasks here become To Dos and Dailies in Habitica, and the other way round. Finishing '
         'one in either place gives you its reward.',
       ),
-      _buildField('User ID', _userId, isHidden: false),
-      _buildField('API token', _apiToken, isHidden: true),
-      Text(
-        "Both are in Habitica's settings, under Site Data on the website or API in the app.",
-        style: TextStyle(color: context.palette.soft),
-      ),
-      Text(
-        'The API token gives full access to your Habitica account. It is kept at home, and '
-        'this app never gets it back.',
-        style: TextStyle(color: context.palette.dangerInk),
-      ),
+      if (_usesToken) ..._buildTokenFields() else ..._buildPasswordFields(),
       Align(
-        alignment: Alignment.centerRight,
-        child: FilledButton(
-          onPressed: _isBusy ? null : _check,
-          style: FilledButton.styleFrom(minimumSize: const Size(120, 48)),
-          child: const Text('Check'),
+        child: TextButton(
+          onPressed: _isBusy ? null : () => setState(() => _usesToken = !_usesToken),
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          child: Text(_usesToken ? 'Use your password instead' : 'Use an API token instead'),
         ),
       ),
     ],
   );
 
-  Widget _buildField(String label, TextEditingController controller, {required bool isHidden}) =>
-      TextField(
-        controller: controller,
-        obscureText: isHidden,
-        autocorrect: false,
-        enableSuggestions: false,
-        decoration: InputDecoration(labelText: label),
-      );
+  List<Widget> _buildPasswordFields() => [
+    AutofillGroup(
+      // The password belongs to Habitica, so the phone must not save it for Kevin.
+      onDisposeAction: AutofillContextAction.cancel,
+      child: Column(
+        spacing: 14,
+        children: [
+          _buildField('Username or email', _username, autofillHint: AutofillHints.username),
+          _buildField(
+            'Password',
+            _password,
+            isHidden: true,
+            autofillHint: AutofillHints.password,
+          ),
+        ],
+      ),
+    ),
+    SignInButton(
+      label: 'Log in with Habitica',
+      note:
+          'Home sends your password to Habitica once, to get an API token, and does not keep '
+          'it. The token gives full access to your Habitica account, and stays at home.',
+      onPressed: _isBusy ? null : _logIn,
+    ),
+    _buildSoftText(
+      'Do you sign in to Habitica with Google or Apple? Then you may have no password there, '
+      'and an API token works.',
+    ),
+  ];
+
+  List<Widget> _buildTokenFields() => [
+    _buildField('User ID', _userId),
+    _buildField('API token', _apiToken, isHidden: true),
+    _buildSoftText(
+      "Both are in Habitica's settings, under Site Data on the website or API in the app.",
+    ),
+    Text(
+      'The API token gives full access to your Habitica account. It is kept at home, and '
+      'this app does not keep it.',
+      style: TextStyle(color: context.palette.dangerInk),
+    ),
+    Align(
+      alignment: Alignment.centerRight,
+      child: FilledButton(
+        onPressed: _isBusy ? null : _checkToken,
+        style: FilledButton.styleFrom(minimumSize: const Size(120, 48)),
+        child: const Text('Check'),
+      ),
+    ),
+  ];
+
+  Widget _buildSoftText(String words) =>
+      Text(words, style: TextStyle(fontSize: 14, color: context.palette.soft));
+
+  Widget _buildField(
+    String label,
+    TextEditingController controller, {
+    bool isHidden = false,
+    String? autofillHint,
+  }) => TextField(
+    controller: controller,
+    obscureText: isHidden,
+    autocorrect: false,
+    enableSuggestions: false,
+    autofillHints: autofillHint == null ? null : [autofillHint],
+    decoration: InputDecoration(labelText: label),
+  );
 }
 
 /// Says what connecting does, before it does it.

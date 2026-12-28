@@ -126,6 +126,9 @@ abstract class TasksApi {
   /// next calls throw a [TasksRefused] that is missing when home has no Habitica.
   Future<Habitica> habitica();
 
+  /// Trades a password for the account's login. Nothing is connected or kept.
+  Future<HabiticaLogin> logInToHabitica(HabiticaPassword password);
+
   /// Looks at an account without connecting it.
   Future<HabiticaCheck> checkHabitica(HabiticaLogin login);
 

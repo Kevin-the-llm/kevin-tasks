@@ -152,6 +152,10 @@ class HttpTasksApi implements TasksApi {
   Future<Habitica> habitica() => _call('GET', '/v1/habitica', Habitica.fromJson);
 
   @override
+  Future<HabiticaLogin> logInToHabitica(HabiticaPassword password) =>
+      _call('POST', '/v1/habitica/login', HabiticaLogin.fromJson, body: password.toJson());
+
+  @override
   Future<HabiticaCheck> checkHabitica(HabiticaLogin login) =>
       _call('POST', '/v1/habitica/check', HabiticaCheck.fromJson, body: login.toJson());
 

@@ -26,9 +26,17 @@ Future<void> _openHabitica(WidgetTester tester, String words) async {
 }
 
 Future<void> _checkLogin(WidgetTester tester, {String apiToken = _apiToken}) async {
+  final other = find.text('Use an API token instead');
+  if (other.evaluate().isNotEmpty) await tapOn(tester, other);
   await tester.enterText(find.widgetWithText(TextField, 'User ID'), ' $_userId ');
   await tester.enterText(find.widgetWithText(TextField, 'API token'), apiToken);
   await tapOn(tester, find.text('Check'));
+}
+
+Future<void> _logIn(WidgetTester tester, {String password = 'correct horse'}) async {
+  await tester.enterText(find.widgetWithText(TextField, 'Username or email'), 'alex');
+  await tester.enterText(find.widgetWithText(TextField, 'Password'), password);
+  await tapOn(tester, find.text('Log in with Habitica'));
 }
 
 Finder _switchOf(String list) =>
@@ -65,6 +73,40 @@ void main() {
     await tapOn(tester, find.text('Connect'));
     expect(data.habitica.habitica!.newTasksListId, 'demo-groceries');
     expect(find.text('alex, level 14'), findsOneWidget);
+  });
+
+  testWidgets('a person logs in with their password', (tester) async {
+    final data = await _openWith(tester, _off);
+    await _openHabitica(tester, 'Not connected');
+    await _logIn(tester, password: '');
+    expect(find.text('Type your Habitica username and password.'), findsOneWidget);
+
+    await _logIn(tester);
+    expect(find.text('Connect Habitica'), findsOneWidget);
+    expect(data.habitica.isConnected, isFalse);
+    await tapOn(tester, find.text('Cancel'));
+    expect(find.text('correct horse'), findsNothing);
+
+    await _logIn(tester);
+    await tapOn(tester, find.text('Connect'));
+    expect(data.habitica.isConnected, isTrue);
+  });
+
+  testWidgets('a password that Habitica refuses', (tester) async {
+    await _openWith(tester, _off);
+    _home.loginRefusal = const TasksRefused('Habitica does not know this username and password.');
+    await _openHabitica(tester, 'Not connected');
+    await _logIn(tester);
+    expect(find.text('Habitica does not know this username and password.'), findsOneWidget);
+    expect(find.text('Connect Habitica'), findsNothing);
+  });
+
+  testWidgets('a server from before the password login', (tester) async {
+    await _openWith(tester, _off);
+    _home.loginRefusal = const TasksRefused('not found', isMissing: true);
+    await _openHabitica(tester, 'Not connected');
+    await _logIn(tester);
+    expect(find.textContaining('Your Kevin server needs an update'), findsOneWidget);
   });
 
   testWidgets('a login that Habitica refuses', (tester) async {
@@ -138,7 +180,7 @@ void main() {
     await tapOn(tester, find.text('Disconnect'));
     await tapOn(tester, find.text('Delete them there'));
     expect(_home.deletedThere, isTrue);
-    expect(find.widgetWithText(TextField, 'API token'), findsOneWidget);
+    expect(find.text('Log in with Habitica'), findsOneWidget);
   });
 
   testWidgets('a token that ended leads to the settings, and a new one is enough', (tester) async {
