@@ -1,0 +1,39 @@
+# Threat model
+
+What Kevin Tasks protects, from whom, and what it can't protect. It describes the
+finished design. What is built so far is in the [README](../README.md).
+
+## What we protect
+
+- What a person's tasks say: titles, details and links.
+- When a person has to do what.
+- The logins that the server gets: the Kevin login, and Google's permission during an
+  import.
+
+## Who we worry about
+
+| Who | What they could try | What stops them |
+|---|---|---|
+| Anyone on the internet | Reach the service | Run it on your own network and VPN only. Every call but the health check needs a Kevin login |
+| Someone recording traffic now to decrypt later with a quantum computer | Read tasks on the way between phone and home | A VPN with a per-device preshared key; TLS 1.3 with X25519MLKEM768 where the phone and the ingress support it |
+| Another person in the household | Read or change someone else's tasks | Every query asks for the signed-in person's rows only. Someone else's task is "not found". Tests make the calls as two people |
+| Hostile words in a task | Run code, or load something from the internet | Flutter draws them as plain text: no web view, no remote pictures. Only `http` and `https` links open |
+| A hostile repeat rule | Keep the server busy forever | Only a few parts of a rule are allowed, and each has limits |
+| Someone who gets hold of the Google access token | Read the person's Google tasks | It can only read tasks and ends after about an hour. The phone sends it to the home server only, which uses it for that call and keeps it in no file, store or log |
+| A stolen phone | Read the kept tasks, or reminders on the lock screen | The copy is sealed with a key in the Android Keystore. A locked phone shows that there is a reminder and not its title, unless Android's settings allow it. The Kevin login can be revoked in LibreChat |
+| Another app on the phone | Ask for the login, or pose as a Kevin app and lend a false one | Both sides check that the other is a known Kevin app signed with the same key |
+| A stolen backup disk | Read the store | Titles, details, links and people's names are sealed with AES-256-GCM. The key is in a Kubernetes Secret, not in the backup |
+| Someone with the server's logs | Learn what people do | Logs and metrics hold the kind of call and hashed ids. Never titles, details, links or addresses |
+
+## What the server can see
+
+The service holds the store's key, so while it runs it can read every task. Nothing goes
+to a cloud service unless the person starts an import from Google.
+
+## What it can't protect
+
+- Dates, times, repeat rules, stars and the order of tasks are readable in the store,
+  because the server has to sort and search by them. A stolen backup shows when something
+  is due, but not what.
+- Google learns that you import your tasks, when, and your home's address.
+- Anyone who can read the cluster's Secrets can read the store's key.

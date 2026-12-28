@@ -1,11 +1,11 @@
 {
-    "name": "Kevin Template",
-    "short_name": "Kevin Template",
+    "name": "Kevin Tasks",
+    "short_name": "Kevin Tasks",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFF6EC",
-    "theme_color": "#17616B",
-    "description": "Kevin Template, a Kevin app.",
+    "theme_color": "#1D6B58",
+    "description": "Kevin Tasks, a Kevin app.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

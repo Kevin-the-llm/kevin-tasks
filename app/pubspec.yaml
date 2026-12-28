@@ -1,5 +1,5 @@
-name: kevintemplate
-description: "Kevin Template, a Kevin app."
+name: kevintasks
+description: "Kevin Tasks, a Kevin app."
 publish_to: 'none'
 # Releases set both the version and the build number from VERSION.
 version: 0.1.0+1
@@ -16,7 +16,7 @@ dependencies:
     git:
       url: https://github.com/kevin-the-llm/kevin-shared-login
       path: sign_in
-      ref: 94c4a1e47a243cc6ba53e7b8b9793be7c0805480
+      ref: 66d41e104d9cefdc524eeac7ca67fb73b65e8b0d
   material_ui: ^1.1.0
 
 dev_dependencies:

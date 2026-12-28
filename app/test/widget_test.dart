@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevin_sign_in/kevin_sign_in.dart';
-import 'package:kevintemplate/ui/app.dart';
+import 'package:kevintasks/ui/app.dart';
 
 void main() {
   testWidgets('the app opens on sign-in, and the demo on the first screen', (tester) async {

@@ -3,7 +3,7 @@ import json
 import threading
 import unittest
 
-from service.main import create_server
+from kevintasks.main import create_server
 
 
 class ServerTest(unittest.TestCase):

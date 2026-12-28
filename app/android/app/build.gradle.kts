@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "io.github.kevin_the_llm.kevintemplate"
+    namespace = "io.github.kevin_the_llm.kevintasks"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,8 +15,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.kevin_the_llm.kevintemplate"
-        minSdk = flutter.minSdkVersion
+        applicationId = "io.github.kevin_the_llm.kevintasks"
+        minSdk = 26
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
