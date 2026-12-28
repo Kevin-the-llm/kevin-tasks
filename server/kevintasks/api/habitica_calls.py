@@ -24,11 +24,7 @@ from .errors import (
     not_found,
 )
 
-# Habitica also ignores spaces around both.
-PASSWORD_CHECKS = {
-    "username": validate.filled_text_up_to(320),
-    "password": validate.filled_text_up_to(1024),
-}
+PASSWORD_CHECKS = {"username": validate.filled_text_up_to(320), "password": validate.password}
 LOGIN_CHECKS = {"user_id": validate.app_made_id, "api_token": validate.app_made_id}
 CONNECT_CHECKS = {**LOGIN_CHECKS, "new_tasks_list_id": validate.app_made_id}
 CHANGE_CHECKS = {"new_tasks_list_id": validate.app_made_id}

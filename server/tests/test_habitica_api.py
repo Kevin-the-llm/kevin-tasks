@@ -248,6 +248,10 @@ class AccountTest(HabiticaTestCase):
         self.call_ok("POST", "/v1/habitica/check", login, schema="HabiticaCheck")
         self.assertEqual(self.call_ok("GET", "/v1/habitica", schema="Habitica")["state"], "off")
 
+    def test_a_password_goes_to_habitica_as_it_was_typed(self):
+        body = {"username": "alex", "password": f" {PASSWORD}"}
+        self.assert_refused(400, "POST", "/v1/habitica/login", body, code="habitica_refused")
+
     def test_a_password_that_habitica_refuses(self):
         path = "/v1/habitica/login"
         body = {"username": "alex", "password": "wrong"}
