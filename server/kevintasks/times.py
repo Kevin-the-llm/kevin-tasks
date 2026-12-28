@@ -18,6 +18,11 @@ def known_time_zones():
     return frozenset(zoneinfo.available_timezones())
 
 
+def day_in_zone(seconds, zone_name):
+    """Returns the date that it is somewhere at a moment in seconds."""
+    return datetime.datetime.fromtimestamp(seconds, zoneinfo.ZoneInfo(zone_name)).date()
+
+
 def format_seconds(seconds):
     """Writes a moment that is in seconds, or None, in the API's form."""
     if seconds is None:

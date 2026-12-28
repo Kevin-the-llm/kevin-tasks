@@ -57,16 +57,17 @@ def make_services(environment):
     keyring = Keyring.from_environment(environment)
     database = Database(environment.get("KEVINTASKS_DB", DEFAULT_DATABASE), keyring)
     changes = ChangeStore(database)
+    people = PeopleStore(database, changes, time_zone)
     lists = ListStore(database, changes)
     tasks = TaskStore(database, changes, lists)
     return Services(
         auth=auth,
         database=database,
-        people=PeopleStore(database, changes, time_zone),
+        people=people,
         lists=lists,
         tasks=tasks,
         task_mover=TaskMover(tasks),
-        task_finisher=TaskFinisher(tasks),
+        task_finisher=TaskFinisher(tasks, people),
         changes=changes,
         answers=AnswerStore(database),
         debug_reports=DebugReportStore(find_debug_folder(environment)),

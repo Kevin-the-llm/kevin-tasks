@@ -58,6 +58,7 @@ class ServiceForTests:
         self.auth = FakeAuth()
         self.database = make_database()
         changes = ChangeStore(self.database)
+        people = PeopleStore(self.database, changes, "Europe/Paris")
         lists = ListStore(self.database, changes)
         tasks = TaskStore(self.database, changes, lists)
         debug_folder = tempfile.TemporaryDirectory()
@@ -65,11 +66,11 @@ class ServiceForTests:
         self.services = Services(
             auth=self.auth,
             database=self.database,
-            people=PeopleStore(self.database, changes, "Europe/Paris"),
+            people=people,
             lists=lists,
             tasks=tasks,
             task_mover=TaskMover(tasks),
-            task_finisher=TaskFinisher(tasks),
+            task_finisher=TaskFinisher(tasks, people),
             changes=changes,
             answers=AnswerStore(self.database),
             debug_reports=DebugReportStore(debug_folder.name),
