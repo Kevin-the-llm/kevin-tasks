@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- What the app stores stays on the phone: no cloud backup, and no copy
          to a new phone. -->
@@ -30,6 +31,16 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- In place of the one from kevin_sign_in, because this app's engine has
+             a bridge. Exported, because the other Kevin apps ask it. It checks
+             who they are. -->
+        <provider
+            android:name="io.github.kevin_the_llm.signin.KevinLoginProvider"
+            tools:node="remove"/>
+        <provider
+            android:name=".TasksLoginProvider"
+            android:authorities="${applicationId}.login"
+            android:exported="true"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

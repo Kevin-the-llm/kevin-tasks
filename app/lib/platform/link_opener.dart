@@ -1,4 +1,4 @@
-// Opens a link of a task: in the phone's browser (LinkOpener.kt), or in a new
+// Opens a link of a task: in the phone's browser (Bridge.kt), or in a new
 // tab of the website.
 import 'link_opener_android.dart' if (dart.library.js_interop) 'link_opener_web.dart' as platform;
 
