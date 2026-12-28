@@ -16,7 +16,7 @@ dependencies:
     git:
       url: https://github.com/kevin-the-llm/kevin-shared-login
       path: sign_in
-      ref: 66d41e104d9cefdc524eeac7ca67fb73b65e8b0d
+      ref: 9653215c6351714cb1a5292d49e0d2b2a22b8197
   material_ui: ^1.1.0
 
 dev_dependencies:
