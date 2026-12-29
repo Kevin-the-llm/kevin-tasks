@@ -882,14 +882,14 @@ paths:
 
   /v1/service/tasks:
     get:
-      summary: A person's open tasks with a date, for Kevin's other services.
+      summary: A person's tasks, for Kevin's other services.
       description: >
         Not for apps. The caller proves itself with the secret that Kevin's services
         share, and names the person. Somebody who never used the app has no tasks,
         and gets no account by this call. 404 means that these calls are turned off.
 
 
-        Send from and to, or late alone.
+        Send from and to, or one of late, open and finished_since alone.
       security: [{kevinService: []}]
       parameters:
         - $ref: "#/components/parameters/UserEmail"
@@ -899,9 +899,20 @@ paths:
           in: query
           description: The tasks with a date before today, where the person is.
           schema: {type: string, enum: ["true"]}
+        - name: open
+          in: query
+          description: All open tasks, also those without a date. Without subtasks.
+          schema: {type: string, enum: ["true"]}
+        - name: finished_since
+          in: query
+          description: The tasks finished since a moment. Without subtasks.
+          schema: {type: string, format: date-time}
       responses:
         "200":
-          description: The tasks, the earliest first. On each day, those without a time come first.
+          description: >
+            The tasks, the earliest first. On each day, those without a time come first.
+            With open they are in the order of the lists, and with finished_since the
+            last one comes first.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/ServiceTasks"}
@@ -909,9 +920,10 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "404": {$ref: "#/components/responses/Missing"}
     post:
-      summary: Make a task on top of the person's default list.
+      summary: Make a task on top of the person's default list, or of another list.
       description: >
-        Here the Idempotency-Key is not optional. Somebody who never used the app is
+        The task goes into the list with the title list_title, which is made if there is
+        none. Here the Idempotency-Key is not optional. Somebody who never used the app is
         answered 404, here and in the calls below.
       security: [{kevinService: []}]
       parameters:
@@ -1371,14 +1383,16 @@ components:
 
     ServiceTask:
       type: object
-      required: [id, title, list_title, date, time, deadline]
+      required: [id, title, list_title, is_default_list, date, time, deadline, completed_at]
       properties:
         id: {type: string}
         title: {type: string}
         list_title: {type: string}
+        is_default_list: {type: boolean, description: Its title can be changed.}
         date: {$ref: "#/components/schemas/Day"}
         time: {$ref: "#/components/schemas/ClockTime"}
         deadline: {$ref: "#/components/schemas/Day"}
+        completed_at: {$ref: "#/components/schemas/Moment"}
 
     NewServiceTask:
       type: object
@@ -1388,6 +1402,9 @@ components:
         notes: {$ref: "#/components/schemas/TaskNotes"}
         date: {$ref: "#/components/schemas/Day"}
         time: {$ref: "#/components/schemas/ClockTime"}
+        list_title:
+          description: Without it, the task goes into the default list.
+          allOf: [{$ref: "#/components/schemas/ListTitle"}]
 
     Completed:
       type: object

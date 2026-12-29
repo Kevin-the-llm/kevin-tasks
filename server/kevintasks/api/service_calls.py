@@ -4,7 +4,7 @@ import hmac
 import uuid
 
 from ..models import Task
-from ..times import DAY_FORMAT, day_in_zone
+from ..times import DAY_FORMAT, day_in_zone, format_seconds
 from . import validate
 from .auth import user_id_for
 from .errors import bad_request, not_found, sign_in_again
@@ -42,18 +42,27 @@ def _require_secret(request):
 
 def get_tasks(request):
     """GET /v1/service/tasks"""
-    days = validate.service_days(request.query)
+    choice, value = validate.service_query(request.query)
     if request.person is None:
         return 200, {"tasks": []}
     user_id = request.person.id
-    if days is None:
-        tasks = request.services.tasks.list_open_before(user_id, _today(request.services, user_id))
-    else:
-        tasks = request.services.tasks.list_open_between(user_id, *days)
-    titles = {}
+    tasks = _find_tasks(request.services, user_id, choice, value)
+    lists = {}
     for task_list in request.services.lists.everything(user_id):
-        titles[task_list.id] = task_list.title
-    return 200, {"tasks": [_write_short(task, titles[task.list_id]) for task in tasks]}
+        lists[task_list.id] = task_list
+    return 200, {"tasks": [_write_short(task, lists[task.list_id]) for task in tasks]}
+
+
+def _find_tasks(services, user_id, choice, value):
+    """Returns the tasks that validate.service_query() says a service asks for."""
+    if choice == "open":
+        return services.tasks.list_all_open(user_id)
+    if choice == "finished_since":
+        return services.tasks.list_finished_since(user_id, value)
+    if choice == "late":
+        return services.tasks.list_open_before(user_id, _today(services, user_id))
+    first_day, last_day = value
+    return services.tasks.list_open_between(user_id, first_day, last_day)
 
 
 def _today(services, user_id):
@@ -62,15 +71,17 @@ def _today(services, user_id):
     return day_in_zone(services.tasks.now(), time_zone).strftime(DAY_FORMAT)
 
 
-def _write_short(task, list_title):
+def _write_short(task, task_list):
     """Returns what another service needs to know about a task."""
     return {
         "id": task.id,
         "title": task.title,
-        "list_title": list_title,
+        "list_title": task_list.title,
+        "is_default_list": task_list.is_default,
         "date": task.date,
         "time": task.time,
         "deadline": task.deadline,
+        "completed_at": format_seconds(task.completed_at),
     }
 
 
@@ -79,10 +90,17 @@ def post_task(request):
     if request.headers.get("Idempotency-Key") is None:
         raise bad_request("send an Idempotency-Key")
     fields = validate.new_service_task(request.read_json())
-    default_list = request.services.lists.get_default(request.person.id)
-    new_task = Task(id=str(uuid.uuid4()), list_id=default_list.id, **fields)
+    task_list = _pick_list(request.services.lists, request.person.id, fields.pop("list_title", None))
+    new_task = Task(id=str(uuid.uuid4()), list_id=task_list.id, **fields)
     task, _is_new = request.services.tasks.add(request.person.id, new_task)
     return 201, write_task(task)
+
+
+def _pick_list(lists, user_id, title):
+    """Returns the list with a title, or the default list without one."""
+    if title is None:
+        return lists.get_default(user_id)
+    return lists.find_or_add(user_id, title)
 
 
 ROUTES = [

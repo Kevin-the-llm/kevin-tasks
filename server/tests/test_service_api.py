@@ -2,7 +2,8 @@
 
 import unittest
 
-from tests.test_tasks_api import BREAD, DAY, MILK, TRIP, TasksTestCase, make_id
+from tests.test_lists_api import GROCERIES_ID
+from tests.test_tasks_api import BREAD, DAY, MILK, TICKETS, TRIP, TasksTestCase, make_id
 
 SECRET = "made-up-service-secret"
 TASKS = "/v1/service/tasks"
@@ -40,10 +41,10 @@ class ServiceApiTest(TasksTestCase):
         status, answer = self.ask("GET", WEEK)
         self.assertEqual(status, 200)
         self.assertEqual(answer["tasks"], [
-            {"id": BREAD, "title": "Bread", "list_title": "My Tasks", "date": TODAY, "time": None,
-             "deadline": "2027-01-20"},
-            {"id": MILK, "title": "Milk", "list_title": "My Tasks", "date": TODAY, "time": "18:00",
-             "deadline": None},
+            {"id": BREAD, "title": "Bread", "list_title": "My Tasks", "is_default_list": True,
+             "date": TODAY, "time": None, "deadline": "2027-01-20", "completed_at": None},
+            {"id": MILK, "title": "Milk", "list_title": "My Tasks", "is_default_list": True,
+             "date": TODAY, "time": "18:00", "deadline": None, "completed_at": None},
         ])
 
     def test_late_tasks_go_by_the_day_where_the_person_is(self):
@@ -55,7 +56,9 @@ class ServiceApiTest(TasksTestCase):
 
     def test_days_that_make_no_sense_are_refused(self):
         for query in ("", "?from=2027-01-01", "?from=2027-01-02&to=2027-01-01", "?late=false",
-                      "?from=2027-01-01&to=2027-03-05", "?late=true&from=2027-01-01"):
+                      "?from=2027-01-01&to=2027-03-05", "?late=true&from=2027-01-01",
+                      "?open=false", "?open=true&late=true", "?open=true&finished_since=2027-01-01T00:00:00Z",
+                      "?finished_since=2027-01-01"):
             with self.subTest(query=query):
                 self.assertEqual(self.ask("GET", TASKS + query)[0], 400)
 
@@ -69,6 +72,44 @@ class ServiceApiTest(TasksTestCase):
 
         self.assertEqual(self.ask("DELETE", f"{TASKS}/{task['id']}", key="key-2")[0], 200)
         self.assertEqual(self.group(), [])
+
+    def test_all_open_tasks_come_with_or_without_a_date(self):
+        self.make_task(MILK, "Milk", list_id=GROCERIES_ID)
+        self.make_task(TRIP, "Trip", date=TODAY)
+        self.make_task(TICKETS, "Tickets", parent_id=TRIP)
+        self.make_task(BREAD, "Bread")
+        self.complete(BREAD)
+        status, answer = self.ask("GET", f"{TASKS}?open=true")
+        self.assertEqual(status, 200)
+        found = [(task["title"], task["is_default_list"], task["date"]) for task in answer["tasks"]]
+        self.assertEqual(found, [("Trip", True, TODAY), ("Milk", False, None)])
+
+    def test_tasks_that_were_finished_since_a_moment(self):
+        self.make_task(MILK, "Milk")
+        self.make_task(BREAD, "Bread")
+        self.make_task(TRIP, "Trip")
+        self.complete(MILK)
+        self.now += DAY
+        self.complete(BREAD)
+        self.assertEqual(self.titles(f"{TASKS}?finished_since=2027-01-16T00:00:00Z"), ["Bread"])
+        status, answer = self.ask("GET", f"{TASKS}?finished_since=2027-01-15T00:00:00Z")
+        self.assertEqual(status, 200)
+        self.assertEqual([task["title"] for task in answer["tasks"]], ["Bread", "Milk"])
+        self.assertEqual(answer["tasks"][1]["completed_at"], "2027-01-15T08:00:00Z")
+
+    def test_a_new_task_can_name_its_list(self):
+        status, first = self.ask("POST", TASKS, {"title": "Shoes", "list_title": "Sam"}, key="key-1")
+        self.assertEqual(status, 201)
+        status, second = self.ask("POST", TASKS, {"title": "Hat", "list_title": " sam "}, key="key-2")
+        self.assertEqual((status, second["list_id"]), (201, first["list_id"]))
+        titles = [task_list.title for task_list in self.everything()]
+        self.assertEqual(titles, ["My Tasks", "Groceries", "Sam"])
+        self.assertEqual(self.ask("POST", TASKS, {"title": "Hat", "list_title": " "}, key="key-3")[0], 400)
+
+    def test_a_refused_task_leaves_no_new_list(self):
+        body = {"title": "Shoes", "time": "09:00", "list_title": "Sam"}
+        self.assertEqual(self.ask("POST", TASKS, body)[0], 409)
+        self.assertEqual([task_list.title for task_list in self.everything()], ["My Tasks", "Groceries"])
 
     def test_a_new_task_needs_a_key_and_a_title(self):
         self.assertEqual(self.ask("POST", TASKS, {"title": "Milk"}, key=None)[0], 400)

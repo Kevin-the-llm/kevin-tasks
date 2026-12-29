@@ -65,6 +65,16 @@ class ListStore:
             self._insert(user_id, list_id, title, is_default=False)
             return self.get(user_id, list_id), True
 
+    def find_or_add(self, user_id, title):
+        """Returns the first list with a title, and makes it when there is none.
+        Capital letters make no difference."""
+        with self.database.transaction():
+            for task_list in self.everything(user_id):
+                if task_list.title.casefold() == title.casefold():
+                    return task_list
+            task_list, _is_new = self.add(user_id, str(uuid.uuid4()), title)
+            return task_list
+
     def _insert(self, user_id, list_id, title, is_default):
         """Writes a new list after the others."""
         row = self.database.row(
