@@ -69,7 +69,7 @@ class _GoogleImportScreenState extends State<GoogleImportScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Import from Google Tasks')),
+    appBar: AppBar(title: const Text('Import from Google')),
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -90,7 +90,7 @@ class _GoogleImportScreenState extends State<GoogleImportScreen> {
     if (lists == null) {
       return [
         SignInButton(
-          label: 'Sign in with Google',
+          label: 'Import from Google',
           note:
               'Kevin Tasks never sees your Google password. It can only read your tasks, and '
               'nothing changes at Google.',

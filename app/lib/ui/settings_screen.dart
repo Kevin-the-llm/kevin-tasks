@@ -92,7 +92,7 @@ class SettingsScreen extends StatelessWidget {
           hasMarkSpace: false,
           onTap: () => openGoogleImport(context, data),
           trailing: const FormIcon(Icons.chevron_right),
-          child: const Text('Import from Google Tasks'),
+          child: const Text('Import from Google'),
         )
       else
         const FormRow(

@@ -66,7 +66,7 @@ writable.
 
 ## Import from Google
 
-The Android app's settings have "Import from Google Tasks". Google asks the person
+The Android app's settings have "Import from Google". Google asks the person
 once, and the app brings in the lists that they pick. The website doesn't have it.
 
 Google only answers an app that it knows. Whoever signs the APK registers it once, at
