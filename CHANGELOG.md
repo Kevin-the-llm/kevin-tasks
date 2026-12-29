@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.11.0...v0.11.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* call the Google import "Import from Google" on every button ([#42](https://github.com/Kevin-the-llm/kevin-tasks/issues/42)) ([b66061e](https://github.com/Kevin-the-llm/kevin-tasks/commit/b66061ea5e0aac81c24592c3e836544cdc3fb44c))
+
 ## [0.11.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.10.0...v0.11.0) (2026-12-28)
 
 
