@@ -4,24 +4,34 @@ import dataclasses
 import re
 import time
 
-from ..google import GoogleDown, GoogleRefused
+from ..google import GoogleDown, GoogleRefused, GoogleSetupWrong
 from ..google.tasks import read_list_title, read_tasks
 from . import validate
-from .errors import bad_request, google_down, google_sign_in
+from .errors import bad_request, google_down, google_setup_wrong, google_sign_in
 
-# What a header can carry.
-ACCESS_TOKEN = re.compile(r"[\x21-\x7e]{1,4096}")
+# What a header can carry. Google's codes are like that too.
+GOOGLE_KEY = re.compile(r"[\x21-\x7e]{1,4096}")
 
 
-def access_token(name, value):
-    """The field must be a token that can go into a header."""
-    if not isinstance(value, str) or not ACCESS_TOKEN.fullmatch(value):
-        raise bad_request(f"{name} is not an access token")
+def google_key(name, value):
+    """The field must be a code or a token of Google."""
+    if not isinstance(value, str) or not GOOGLE_KEY.fullmatch(value):
+        raise bad_request(f"{name} is not from Google")
     return value
 
 
-ACCESS_CHECKS = {"access_token": access_token}
-IMPORT_CHECKS = {"access_token": access_token, "google_list_id": validate.filled_text_up_to(1000)}
+CODE_CHECKS = {"code": google_key}
+ACCESS_CHECKS = {"access_token": google_key}
+IMPORT_CHECKS = {"access_token": google_key, "google_list_id": validate.filled_text_up_to(1000)}
+
+
+def post_google_access(request):
+    """POST /v1/google/access"""
+    fields = validate.checked_fields(request.read_json(), CODE_CHECKS, required=("code",))
+    google_access = request.services.google_access
+    if google_access is None:
+        raise bad_request("This server is not set up for an import from Google.")
+    return 200, {"access_token": _ask_google(google_access.get_access_token, fields["code"])}
 
 
 def post_google_lists(request):
@@ -55,9 +65,12 @@ def _ask_google(ask, *arguments):
         raise google_sign_in() from None
     except GoogleDown:
         raise google_down() from None
+    except GoogleSetupWrong:
+        raise google_setup_wrong() from None
 
 
 ROUTES = [
+    ("POST", "/v1/google/access", post_google_access),
     ("POST", "/v1/google/lists", post_google_lists),
     ("POST", "/v1/google/import", post_google_import),
 ]

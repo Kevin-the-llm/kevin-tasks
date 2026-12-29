@@ -77,6 +77,11 @@ def habitica_down():
         502, "Habitica can't be reached right now. Try again in a minute.", code="habitica_down")
 
 
+def google_setup_wrong():
+    """Whoever runs this server has to look at its ID and secret."""
+    return ApiError(502, "Google doesn't take this server's own key. Check its Google settings.")
+
+
 def google_down():
     """Google doesn't answer, and everything else still works."""
     return ApiError(502, "Google can't be reached right now. Try again in a minute.", code="google_down")

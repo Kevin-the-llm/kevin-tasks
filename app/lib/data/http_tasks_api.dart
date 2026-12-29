@@ -131,6 +131,18 @@ class HttpTasksApi implements TasksApi {
   }
 
   @override
+  Future<String?> googleClientId() =>
+      _call('GET', '/v1/me', (answer) => answer['google_client_id'] as String?);
+
+  @override
+  Future<String> googleAccessToken(String code) => _call(
+    'POST',
+    '/v1/google/access',
+    (answer) => answer['access_token'] as String,
+    body: {'code': code},
+  );
+
+  @override
   Future<List<GoogleList>> googleLists(String accessToken) => _call(
     'POST',
     '/v1/google/lists',

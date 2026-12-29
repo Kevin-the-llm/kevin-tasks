@@ -65,7 +65,7 @@ class LoginTest(ApiTestCase):
 class MeTest(ApiTestCase):
     def test_the_app_learns_who_is_signed_in(self):
         body = self.call_ok("GET", "/v1/me", schema="Me")
-        self.assertEqual(body, {"user": {"id": ALEX.id, "name": "Alex"}})
+        self.assertEqual(body, {"user": {"id": ALEX.id, "name": "Alex"}, "google_client_id": None})
 
 
 class ConnectionTest(ApiTestCase):

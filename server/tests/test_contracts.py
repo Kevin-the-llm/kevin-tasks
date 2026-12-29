@@ -22,6 +22,8 @@ PATHS_WITHOUT_LOGIN = {"/v1/health"}
 SERVICE_PATHS = "/v1/service/"
 
 CALLS_WITHOUT_KEY = {
+    # Its answer has a token that must not be kept.
+    ("/v1/google/access", "post"),
     # A second copy of a report does no harm.
     ("/v1/debug-reports", "post"),
     # The first changes nothing, and the second adds each task once.

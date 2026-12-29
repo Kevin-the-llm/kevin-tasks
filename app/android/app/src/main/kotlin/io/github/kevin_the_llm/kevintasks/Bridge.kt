@@ -108,8 +108,7 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
                 ReminderNotifier(context).pressDone()
                 result.success(null)
             }
-            "askGoogleForToken" -> askGoogleForToken(result)
-            "forgetGoogleToken" -> forgetGoogleToken(call, result)
+            "askGoogleForCode" -> askGoogleForCode(call, result)
             "openLink" -> result.success(openLink(call.argument<String>("address")!!))
             else -> result.notImplemented()
         }
@@ -139,20 +138,16 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
         }
     }
 
-    /** Answers a token, or null when the person said no. */
-    private fun askGoogleForToken(result: MethodChannel.Result) {
+    /** Answers a one-time code, or null when the person said no. */
+    private fun askGoogleForCode(call: MethodCall, result: MethodChannel.Result) {
         val screen = activity ?: return result.success(null)
-        googleAccess.askForToken(screen, object : GoogleAccess.Listener {
-            override fun onToken(token: String?) = result.success(token)
+        val clientId = call.argument<String>("clientId")!!
+        val alwaysAsks = call.argument<Boolean>("alwaysAsks")!!
+        googleAccess.askForCode(screen, clientId, alwaysAsks, object : GoogleAccess.Listener {
+            override fun onCode(code: String?) = result.success(code)
 
             override fun onFailure(error: Exception) = answerFailure(result, error)
         })
-    }
-
-    private fun forgetGoogleToken(call: MethodCall, result: MethodChannel.Result) {
-        googleAccess.forgetToken(call.argument<String>("token")!!) { error ->
-            if (error == null) result.success(null) else answerFailure(result, error)
-        }
     }
 
     /** The class name only: the message could hold a title. */

@@ -20,7 +20,6 @@ final _roundTrips = <String, Object? Function(Map<String, Object?>)>{
     'habits': [for (final habit in readList(json['habits'], Habit.fromJson)) habit.toJson()],
   },
   'List': (json) => TaskList.fromJson(json).toJson(),
-  'Me': (json) => {'user': Person.fromJson(json['user'] as Map<String, Object?>).toJson()},
   'Settings': (json) => TaskSettings.fromJson(json).toJson(),
   'Task': (json) => Task.fromJson(json).toJson(),
   'Tasks': (json) => {
@@ -29,7 +28,7 @@ final _roundTrips = <String, Object? Function(Map<String, Object?>)>{
 };
 
 /// What the app reads only a part of, or not at all. http_tasks_api_test.dart reads
-/// the first ones.
+/// most of them.
 const _readInPart = {
   'Cleared',
   'Connection',
@@ -37,11 +36,13 @@ const _readInPart = {
   'DebugReportList',
   'Done',
   'Error',
+  'GoogleAccess',
   'GoogleImportReport',
   'GoogleLists',
   'Habitica',
   'HabiticaCheck',
   'HabiticaLogin',
+  'Me',
   'ServiceTasks',
   'ZoneList',
 };

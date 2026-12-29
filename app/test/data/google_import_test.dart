@@ -10,33 +10,42 @@ import 'package:kevintasks/platform/google_access.dart';
 
 DateTime _noon() => DateTime(2027, 1, 4, 12);
 
-/// Lends one token after another.
+/// Lends one code after another.
 class _FakeAccess implements GoogleAccess {
-  final tokens = <String?>['first', 'second'];
-  final forgotten = <String>[];
+  final codes = <String?>['first', 'second'];
+
+  /// The client and whether the person had to be asked, each time.
+  final asked = <(String, bool)>[];
 
   @override
   bool get isOffered => true;
 
   @override
-  Future<String?> askForToken() async => tokens.removeAt(0);
-
-  @override
-  Future<void> forgetToken(String token) async => forgotten.add(token);
+  Future<String?> askForCode(String clientId, {bool alwaysAsks = false}) async {
+    asked.add((clientId, alwaysAsks));
+    return codes.removeAt(0);
+  }
 }
 
-/// A home where Google refuses some tokens.
+/// A home where Google refuses some codes and tokens.
 class _StrictHome extends FakeTasksApi {
   _StrictHome() : super(now: _noon);
 
+  final usedCodes = <String>{};
   final endedTokens = <String>{};
   final imported = <String>[];
 
+  static const _refusal = TasksRefused('Google asks you to sign in again.', code: 'google_sign_in');
+
+  @override
+  Future<String> googleAccessToken(String code) async {
+    if (usedCodes.contains(code)) throw _refusal;
+    return 'token for $code';
+  }
+
   @override
   Future<GoogleImportReport> importGoogleList(String accessToken, String googleListId) async {
-    if (endedTokens.contains(accessToken)) {
-      throw const TasksRefused('Google asks you to sign in again.', code: 'google_sign_in');
-    }
+    if (endedTokens.contains(accessToken)) throw _refusal;
     final report = await super.importGoogleList(accessToken, googleListId);
     imported.add(googleListId);
     return report;
@@ -53,6 +62,8 @@ void main() {
   Future<TasksData> startApp() async {
     final newData = TasksData(home, now: _noon, cache: TasksCache(box));
     await newData.start();
+    // Home says who it is at Google a moment later.
+    await pumpEventQueue();
     return newData;
   }
 
@@ -81,17 +92,23 @@ void main() {
   });
 
   test('a person who says no at Google gets no lists', () async {
-    access.tokens[0] = null;
+    access.codes[0] = null;
     expect(await googleImport.findLists(), isFalse);
     expect(googleImport.lists, isNull);
   });
 
   test('a token that ended is replaced once', () async {
-    home.endedTokens.add('first');
+    home.endedTokens.add('token for first');
     await googleImport.findLists();
     await googleImport.run();
-    expect(access.forgotten, ['first']);
+    expect(access.asked, [('demo', false), ('demo', false)]);
     expect(googleImport.isDone, isTrue);
+  });
+
+  test('a code that was used before is replaced by asking the person', () async {
+    home.usedCodes.add('first');
+    expect(await googleImport.findLists(), isTrue);
+    expect(access.asked, [('demo', false), ('demo', true)]);
   });
 
   test('after a break it goes on where it stopped', () async {
