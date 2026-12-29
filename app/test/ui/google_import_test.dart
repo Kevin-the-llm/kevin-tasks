@@ -9,6 +9,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_for_tests.dart';
 
+/// The button that asks Google. The screen's title has the same words.
+final _startButton = find.widgetWithText(FilledButton, 'Import from Google');
+
 class _BrokenAccess extends DemoGoogleAccess {
   @override
   Future<String?> askForToken() async => throw const GoogleAccessFailed();
@@ -28,8 +31,8 @@ class _RefusingAccess extends DemoGoogleAccess {
 Future<TasksData> _import(WidgetTester tester) async {
   final data = await openTasks(tester, phoneSize, FakeTasksApi(now: testNow));
   await tapOn(tester, find.byTooltip('Settings'));
-  await tapOn(tester, find.text('Import from Google Tasks'));
-  await tapOn(tester, find.text('Sign in with Google'));
+  await tapOn(tester, find.text('Import from Google'));
+  await tapOn(tester, _startButton);
   return data;
 }
 
@@ -81,17 +84,17 @@ void main() {
 
   testWidgets('a phone without the sign-in of Google says so', (tester) async {
     await _openImport(tester, _BrokenAccess());
-    await tapOn(tester, find.text('Sign in with Google'));
+    await tapOn(tester, _startButton);
     expect(find.text(googleAccessFailedWords), findsOneWidget);
-    expect(find.text('Sign in with Google'), findsOneWidget);
+    expect(_startButton, findsOneWidget);
   });
 
   testWidgets("Google's window opens only after a tap, and a no leaves the button", (tester) async {
     final access = _RefusingAccess();
     await _openImport(tester, access);
     expect(access.askedCount, 0);
-    await tapOn(tester, find.text('Sign in with Google'));
+    await tapOn(tester, _startButton);
     expect(access.askedCount, 1);
-    expect(find.text('Sign in with Google'), findsOneWidget);
+    expect(_startButton, findsOneWidget);
   });
 }
