@@ -49,6 +49,7 @@ Every setting is an environment variable.
 | `KEVINTASKS_VPN_NETS` | Your VPN's client networks, so the app can say how it connected |
 | `KEVINTASKS_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
 | `KEVINTASKS_SERVICE_SECRET` | Optional: the secret that Kevin's other services share (`MCP_TRUSTED_SECRET`). With it they can read a person's dated tasks, and add, finish and delete tasks. Without it their calls are off |
+| `KEVINTASKS_GOOGLE_CLIENT_ID`, `KEVINTASKS_GOOGLE_CLIENT_SECRET` | Optional: this server's web client at Google, for "Import from Google" (see below). Without both, the app has no such import |
 | `KEVINTASKS_HABITICA_CLIENT` | Optional: the name that Habitica asks every app for, `<your Habitica user ID>-KevinTasks`. Without it the app has no Habitica |
 | `KEVINTASKS_PORT`, `KEVINTASKS_METRICS_PORT` | The API (8080) and Prometheus `/metrics` (9100). `/metrics` has no login: never publish 9100 |
 
@@ -66,8 +67,9 @@ writable.
 
 ## Import from Google
 
-The Android app's settings have "Import from Google". Google asks the person
-once, and the app brings in the lists that they pick. The website doesn't have it.
+The Android app's settings have "Import from Google", if the server has its own
+client at Google. Google asks the person once, and the app brings in the lists that
+they pick. The website doesn't have it.
 
 Google only answers an app that it knows. Whoever signs the APK registers it once, at
 [console.cloud.google.com](https://console.cloud.google.com). The project of Kevin
@@ -81,11 +83,21 @@ Calendar will do:
 4. Under **Clients**, make one of the type **Android** with the package name
    `io.github.kevin_the_llm.kevintasks` and the SHA-1 of the certificate that signs the
    APK. `apksigner verify --print-certs` shows it. No key goes into the app.
+5. Make one more client, of the type **Web application**, and leave its addresses
+   empty. Kevin Email's will do. Give the server its ID and secret, as
+   `KEVINTASKS_GOOGLE_CLIENT_ID` and `KEVINTASKS_GOOGLE_CLIENT_SECRET`. Google shows
+   the secret only once.
+
+The secret keeps strangers out. The phone gets a one-time code, and Google swaps it
+for access only for a server that has the secret. So someone who installs the public
+app and runs their own server can't import with your project: their app shows no
+button. The access can only read tasks, ends after about an hour, and is not kept.
 
 Google hands over neither the time of a task, nor its repeat, nor its star. After the
 import the app shows the tasks that may miss one.
 
-The home server must be able to reach `tasks.googleapis.com`.
+The home server must be able to reach `oauth2.googleapis.com` and
+`tasks.googleapis.com`.
 
 ## Run the checks
 

@@ -12,6 +12,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from ..google.access import GoogleCodeExchange
 from ..google.client import GoogleTasksClient
 from ..habitica.client import HabiticaClient
 from ..habitica.syncer import HabiticaSyncer
@@ -52,6 +53,7 @@ MAX_JSON_BYTES = 2 * 1024 * 1024
 # hold the store's lock while they wait for somebody else's server.
 CALLS_WITHOUT_KEY = (
     debug_calls.post_debug_report,
+    google_calls.post_google_access,
     google_calls.post_google_lists,
     google_calls.post_google_import,
     habitica_calls.post_habitica_login,
@@ -79,6 +81,7 @@ class Services:
     tasks: TaskStore
     task_mover: TaskMover
     task_finisher: TaskFinisher
+    google_access: GoogleCodeExchange | None
     google: GoogleTasksClient
     google_importer: GoogleImporter
     habitica_accounts: HabiticaAccountStore

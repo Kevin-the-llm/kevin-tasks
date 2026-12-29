@@ -521,13 +521,41 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/google/access:
+    post:
+      summary: Swap Google's one-time code for an access token.
+      description: >
+        The phone asks Google for a code for the client in google_client_id of
+        /v1/me. Google swaps it only for a server that has the secret of that
+        client, so the app can't import with a server that doesn't. The token can
+        only read tasks, and ends after about an hour. The phone sends it with
+        the next calls. The service keeps neither the code nor the token, and
+        both are never in a log.
+
+
+        This call has no Idempotency-Key, because its answer must not be kept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/GoogleCode"}
+      responses:
+        "200":
+          description: The token.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GoogleAccess"}
+        "400": {$ref: "#/components/responses/GoogleRefused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "502": {$ref: "#/components/responses/GoogleDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
   /v1/google/lists:
     post:
       summary: The person's task lists at Google.
       description: >
-        The phone signs in at Google and gets an access token that can only read
-        tasks and ends after about an hour. The service uses it for this one call.
-        It is not kept, and never in a log. This call has no Idempotency-Key,
+        The access token is the one from /v1/google/access. The service uses it for
+        this one call. It is not kept, and never in a log. This call has no Idempotency-Key,
         because it changes nothing.
       requestBody:
         required: true
@@ -1007,14 +1035,16 @@ components:
           example: {error: A time needs a date., code: needs_date}
     GoogleRefused:
       description: >
-        A field is wrong. With the code google_sign_in it is the access token: it
-        ended, or it may not read tasks. The person's Kevin login is fine.
+        A field is wrong. With the code google_sign_in it is the one-time code or
+        the access token: it ended, or it may not read tasks. The person's Kevin login is fine.
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
           example: {error: Google asks you to sign in again., code: google_sign_in}
     GoogleDown:
-      description: Google doesn't answer. Everything else still works.
+      description: >
+        Google doesn't answer. Everything else still works. Without a code, Google
+        doesn't take this server's own ID and secret.
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
@@ -1085,6 +1115,12 @@ components:
           properties:
             id: {type: string}
             name: {type: string}
+        google_client_id:
+          type: string
+          nullable: true
+          description: >
+            This server's own client at Google, for /v1/google/access. The app
+            shows the import from Google only when it is there. Null without one.
 
     Connection:
       type: object
@@ -1396,6 +1432,16 @@ components:
           type: array
           description: The tasks that changed. One that is not in tasks was deleted.
           items: {type: string}
+
+    GoogleCode:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: From Google's window on the phone. It works once.
 
     GoogleAccess:
       type: object

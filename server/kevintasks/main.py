@@ -8,6 +8,7 @@ from pathlib import Path
 from .api.auth import LibreChatAuth, open_without_redirects, parse_owners
 from .api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from .api.server import Services, make_api_server, make_metrics_server
+from .google.access import GoogleCodeExchange
 from .google.client import GoogleTasksClient
 from .habitica.client import HabiticaClient
 from .habitica.pacer import Pacer
@@ -66,6 +67,15 @@ def make_habitica_client(environment):
     return HabiticaClient(open_without_redirects(), Pacer(), maker)
 
 
+def make_google_access(environment):
+    """Makes this server's client at Google. Without it, nobody can import from there."""
+    client_id = environment.get("KEVINTASKS_GOOGLE_CLIENT_ID")
+    client_secret = environment.get("KEVINTASKS_GOOGLE_CLIENT_SECRET")
+    if not client_id or not client_secret:
+        return None
+    return GoogleCodeExchange(client_id, client_secret, open_without_redirects())
+
+
 def make_services(environment):
     """Makes everything the calls use, from the environment's settings."""
     auth = make_auth(environment)
@@ -86,6 +96,7 @@ def make_services(environment):
         tasks=tasks,
         task_mover=TaskMover(tasks),
         task_finisher=TaskFinisher(tasks, people, habitica_ticks),
+        google_access=make_google_access(environment),
         google=GoogleTasksClient(open_without_redirects()),
         google_importer=GoogleImporter(database, lists, tasks),
         habitica_accounts=habitica_accounts,

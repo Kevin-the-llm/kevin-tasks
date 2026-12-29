@@ -73,10 +73,26 @@ void main() {
     await expectLater(api.me(), throwsA(isA<TasksRefused>()));
   });
 
+  test('home says which client it has at Google', () async {
+    http.answer(200, '{"user": {"id": "a", "name": "Alex"}, "google_client_id": "client"}');
+    expect(await api.googleClientId(), 'client');
+
+    // An older server says nothing about it.
+    http.answer(200, '{"user": {"id": "a", "name": "Alex"}}');
+    expect(await api.googleClientId(), isNull);
+  });
+
   test('the calls that read', () async {
     await check('Me', 'GET /v1/me', api.me);
     await check('Connection', 'GET /v1/connection', api.connection);
     await check('ZoneList', 'GET /v1/zones', api.zones);
+    await check('Me', 'GET /v1/me', api.googleClientId);
+    await check(
+      'GoogleAccess',
+      'POST /v1/google/access',
+      () => api.googleAccessToken('code'),
+      body: {'code': 'code'},
+    );
     await check(
       'GoogleLists',
       'POST /v1/google/lists',

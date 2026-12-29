@@ -95,6 +95,7 @@ class ServiceForTests:
             tasks=tasks,
             task_mover=TaskMover(tasks),
             task_finisher=TaskFinisher(tasks, people, habitica_ticks),
+            google_access=None,
             google=GoogleTasksClient(refuse_to_open),
             google_importer=GoogleImporter(self.database, lists, tasks),
             habitica_accounts=habitica_accounts,

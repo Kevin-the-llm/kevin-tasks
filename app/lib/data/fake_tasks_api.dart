@@ -151,6 +151,15 @@ class FakeTasksApi implements TasksApi {
     return CompletedPage(tasks: finished);
   });
 
+  /// The tests take it away, like at a home without a client at Google.
+  String? googleClient = 'demo';
+
+  @override
+  Future<String?> googleClientId() => _answer(() => googleClient);
+
+  @override
+  Future<String> googleAccessToken(String code) => _answer(() => 'demo');
+
   @override
   Future<List<GoogleList>> googleLists(String accessToken) => _answer(() => demoGoogleLists);
 

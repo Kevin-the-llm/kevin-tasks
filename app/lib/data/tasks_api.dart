@@ -115,6 +115,13 @@ abstract class TasksApi {
   /// The finished tasks of a list, a page at a time.
   Future<CompletedPage> completed(String listId, {String? before});
 
+  /// Home's own client at Google. Null when home can't import from there.
+  Future<String?> googleClientId();
+
+  /// Swaps Google's one-time code for a token that can read tasks. Home can only do that
+  /// with its own secret. Throws like [googleLists].
+  Future<String> googleAccessToken(String code);
+
   /// The person's lists at Google. Home uses the token for this call only. Throws a
   /// [TasksRefused] with the code google_sign_in when Google wants another.
   Future<List<GoogleList>> googleLists(String accessToken);

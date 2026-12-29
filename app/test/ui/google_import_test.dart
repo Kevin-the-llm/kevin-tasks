@@ -14,7 +14,8 @@ final _startButton = find.widgetWithText(FilledButton, 'Import from Google');
 
 class _BrokenAccess extends DemoGoogleAccess {
   @override
-  Future<String?> askForToken() async => throw const GoogleAccessFailed();
+  Future<String?> askForCode(String clientId, {bool alwaysAsks = false}) async =>
+      throw const GoogleAccessFailed();
 }
 
 /// A person who says no in Google's window, and counts how often it opened.
@@ -22,7 +23,7 @@ class _RefusingAccess extends DemoGoogleAccess {
   int askedCount = 0;
 
   @override
-  Future<String?> askForToken() async {
+  Future<String?> askForCode(String clientId, {bool alwaysAsks = false}) async {
     askedCount += 1;
     return null;
   }
@@ -80,6 +81,15 @@ void main() {
     await tapOn(tester, find.text('Close'));
     await tapOn(tester, find.text('Check imported tasks (1)'));
     expect(find.text('Put the bins out'), findsOneWidget);
+  });
+
+  testWidgets('a home without its own client at Google offers no import', (tester) async {
+    final home = FakeTasksApi(now: testNow)..googleClient = null;
+    await openTasks(tester, phoneSize, home);
+    await tapOn(tester, find.byTooltip('Settings'));
+    expect(find.text('Dates'), findsOneWidget);
+    expect(find.text('Google Tasks'), findsNothing);
+    expect(find.text('Import from Google'), findsNothing);
   });
 
   testWidgets('a phone without the sign-in of Google says so', (tester) async {

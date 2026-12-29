@@ -41,12 +41,7 @@ class SettingsScreen extends StatelessWidget {
                 listenable: data,
                 builder: (context, _) => FormCard(rows: [_buildZoneRow(context)]),
               ),
-              const SizedBox(height: 24),
-              const CardHeading('Google Tasks'),
-              ListenableBuilder(
-                listenable: data,
-                builder: (context, _) => FormCard(rows: _buildGoogleRows(context)),
-              ),
+              ListenableBuilder(listenable: data, builder: (context, _) => _buildGoogle(context)),
               ListenableBuilder(listenable: data, builder: (context, _) => _buildHabitica(context)),
               const SizedBox(height: 24),
               Align(
@@ -84,21 +79,24 @@ class SettingsScreen extends StatelessWidget {
     ),
   ];
 
+  /// Nothing for a home without its own client at Google, once all is checked.
+  Widget _buildGoogle(BuildContext context) {
+    final rows = _buildGoogleRows(context);
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 24),
+        const CardHeading('Google Tasks'),
+        FormCard(rows: rows),
+      ],
+    );
+  }
+
   List<Widget> _buildGoogleRows(BuildContext context) {
     final countToCheck = data.tasksToCheck.length;
     return [
-      if (googleAccessFor(data).isOffered)
-        FormRow(
-          hasMarkSpace: false,
-          onTap: () => openGoogleImport(context, data),
-          trailing: const FormIcon(Icons.chevron_right),
-          child: const Text('Import from Google'),
-        )
-      else
-        const FormRow(
-          hasMarkSpace: false,
-          child: Text('To bring in your tasks from Google, open Kevin Tasks on an Android phone.'),
-        ),
+      if (data.googleClientId != null) _buildImportRow(context),
       if (countToCheck > 0)
         FormRow(
           hasMarkSpace: false,
@@ -107,6 +105,21 @@ class SettingsScreen extends StatelessWidget {
           child: Text('Check imported tasks ($countToCheck)'),
         ),
     ];
+  }
+
+  Widget _buildImportRow(BuildContext context) {
+    if (!googleAccessFor(data).isOffered) {
+      return const FormRow(
+        hasMarkSpace: false,
+        child: Text('To bring in your tasks from Google, open Kevin Tasks on an Android phone.'),
+      );
+    }
+    return FormRow(
+      hasMarkSpace: false,
+      onTap: () => openGoogleImport(context, data),
+      trailing: const FormIcon(Icons.chevron_right),
+      child: const Text('Import from Google'),
+    );
   }
 
   /// Nothing for a home without Habitica.

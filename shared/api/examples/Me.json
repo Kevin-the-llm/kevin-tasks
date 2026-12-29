@@ -2,5 +2,6 @@
   "user": {
     "id": "u_alex@example.com",
     "name": "Alex"
-  }
+  },
+  "google_client_id": "1234-made-up.apps.googleusercontent.com"
 }

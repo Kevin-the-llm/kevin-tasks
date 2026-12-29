@@ -74,6 +74,10 @@ class TasksData extends ChangeNotifier {
   /// The account at Habitica. Whoever listens to this hears of its changes too.
   late final habitica = HabiticaAccount(api, onChange: _drawAgain);
 
+  /// Home's own client at Google. Null when home can't import from there, and before
+  /// the first answer.
+  String? googleClientId;
+
   /// Tells at once when something changes at home. The demo has none.
   late final _live = _makeLiveConnection();
 
@@ -228,8 +232,13 @@ class TasksData extends ChangeNotifier {
     _isListening = true;
     await refresh();
     unawaited(habitica.load());
+    unawaited(_loadGoogleClient());
     if (_isListening && !_isClosed) _live?.start(_cursor);
   }
+
+  Future<void> _loadGoogleClient() => _callHome(() async {
+    googleClientId = await api.googleClientId();
+  });
 
   LiveConnection? _makeLiveConnection() {
     final openLive = api.openLive;
