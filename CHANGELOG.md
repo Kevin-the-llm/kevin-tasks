@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.11.1...v0.12.0) (2026-12-29)
+
+
+### Features
+
+* import from Google only with the server's own secret ([#44](https://github.com/Kevin-the-llm/kevin-tasks/issues/44)) ([df2d7bb](https://github.com/Kevin-the-llm/kevin-tasks/commit/df2d7bbb5e123a08b09b96bf98c85ca77f42bbe0))
+
 ## [0.11.1](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.11.0...v0.11.1) (2026-12-29)
 
 
