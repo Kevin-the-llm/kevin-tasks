@@ -303,6 +303,7 @@ def new_service_task(body):
     """Returns the fields of a task that another service makes."""
     names = ("title", "date", "time", "notes")
     checks = {name: TASK_CHECKS[name] for name in names}
+    checks["list_title"] = LIST_CHECKS["title"]
     return checked_fields(body, checks, required=("title",))
 
 
@@ -354,13 +355,23 @@ def completed_query(query):
     return list_id, (int(completed_at), app_made_id("before", task_id))
 
 
-def service_days(query):
-    """Returns the first and the last day that a service asks for, or None when it
-    asks for the late tasks."""
-    if "late" in query:
-        if len(query) != 1 or _one_value(query, "late") != "true":
-            raise bad_request("send late=true alone")
-        return None
+def service_query(query):
+    """Returns which tasks a service asks for, and the value that goes with it:
+    open and late have None, finished_since has seconds, and days has two days."""
+    for choice in ("open", "late"):
+        if choice in query:
+            if len(query) != 1 or _one_value(query, choice) != "true":
+                raise bad_request(f"send {choice}=true alone")
+            return choice, None
+    if "finished_since" in query:
+        if len(query) != 1:
+            raise bad_request("send finished_since alone")
+        return "finished_since", moment("finished_since", _one_value(query, "finished_since"))
+    return "days", _service_days(query)
+
+
+def _service_days(query):
+    """Returns the first and the last day that a service asks for."""
     first_day = day("from", _one_value(query, "from"))
     last_day = day("to", _one_value(query, "to"))
     days_apart = datetime.date.fromisoformat(last_day) - datetime.date.fromisoformat(first_day)

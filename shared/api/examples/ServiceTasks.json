@@ -4,9 +4,11 @@
       "id": "6f1c0d52-3b7e-4a55-9a0e-2f4b8c7d1e90",
       "title": "Send the school form",
       "list_title": "My Tasks",
+      "is_default_list": true,
       "date": "2027-01-04",
       "time": "18:00",
-      "deadline": null
+      "deadline": null,
+      "completed_at": null
     }
   ]
 }
