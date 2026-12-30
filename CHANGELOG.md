@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.12.0...v0.13.0) (2026-12-30)
+
+
+### Features
+
+* let Kevin's other services read tasks without a date, and add to a list by name ([#50](https://github.com/Kevin-the-llm/kevin-tasks/issues/50)) ([2be80e9](https://github.com/Kevin-the-llm/kevin-tasks/commit/2be80e92ed2d3d1a4e2a6f830244fb7fc727cdb6))
+
 ## [0.12.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.11.1...v0.12.0) (2026-12-29)
 
 
