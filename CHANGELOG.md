@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.13.0...v0.14.0) (2026-12-30)
+
+
+### Features
+
+* share the login with Kevin Maps ([#52](https://github.com/Kevin-the-llm/kevin-tasks/issues/52)) ([100d16d](https://github.com/Kevin-the-llm/kevin-tasks/commit/100d16d6263235008fbc9eb5b3d5dcf34dbed984))
+
 ## [0.13.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.12.0...v0.13.0) (2026-12-30)
 
 
