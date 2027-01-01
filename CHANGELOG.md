@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.17.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.16.0...v0.17.0) (2027-01-01)
+
+
+### Features
+
+* Kevin Calendar can move your tasks, and undo finishing them ([#60](https://github.com/Kevin-the-llm/kevin-tasks/issues/60)) ([fe84df2](https://github.com/Kevin-the-llm/kevin-tasks/commit/fe84df2e93f6cc374173940c215786d310bea6b5))
+* Kevin can make a repeating task when you ask him ([#63](https://github.com/Kevin-the-llm/kevin-tasks/issues/63)) ([f1a8fa8](https://github.com/Kevin-the-llm/kevin-tasks/commit/f1a8fa811fcb45daa972d0f1506ade1fd289b457))
+
 ## [0.16.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.15.0...v0.16.0) (2027-01-01)
 
 
