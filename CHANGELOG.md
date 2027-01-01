@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.15.0...v0.16.0) (2027-01-01)
+
+
+### Features
+
+* a reminder you ask Kevin for rings on time, also with the app closed ([#58](https://github.com/Kevin-the-llm/kevin-tasks/issues/58)) ([e24af32](https://github.com/Kevin-the-llm/kevin-tasks/commit/e24af32f738c261673211b6a9a1c1b03f6010a78))
+
 ## [0.15.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.14.0...v0.15.0) (2027-01-01)
 
 
