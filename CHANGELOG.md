@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.14.0...v0.15.0) (2027-01-01)
+
+
+### Features
+
+* the import from Google points out finished tasks that look like repeating ones ([#56](https://github.com/Kevin-the-llm/kevin-tasks/issues/56)) ([a0c8d04](https://github.com/Kevin-the-llm/kevin-tasks/commit/a0c8d04456799ad739a35543e8313ed2d703d535))
+
 ## [0.14.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.13.0...v0.14.0) (2026-12-30)
 
 
