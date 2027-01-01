@@ -8,12 +8,13 @@ from ..times import DAY_FORMAT, day_in_zone, format_seconds
 from . import validate
 from .auth import user_id_for
 from .errors import bad_request, not_found, sign_in_again
-from .task_calls import complete_task, delete_task, write_task
+from .task_calls import complete_task, delete_task, reopen_task, write_task
 
 TASKS_PATH = "/v1/service/tasks"
 TASK_PATH = "/v1/service/tasks/{id}"
 COMPLETE_PATH = "/v1/service/tasks/{id}/complete"
-SERVICE_PATHS = (TASKS_PATH, TASK_PATH, COMPLETE_PATH)
+REOPEN_PATH = "/v1/service/tasks/{id}/reopen"
+SERVICE_PATHS = (TASKS_PATH, TASK_PATH, COMPLETE_PATH, REOPEN_PATH)
 
 
 def find_person(request):
@@ -108,4 +109,5 @@ ROUTES = [
     ("POST", TASKS_PATH, post_task),
     ("DELETE", TASK_PATH, delete_task),
     ("POST", COMPLETE_PATH, complete_task),
+    ("POST", REOPEN_PATH, reopen_task),
 ]

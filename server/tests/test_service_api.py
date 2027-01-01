@@ -122,6 +122,16 @@ class ServiceApiTest(TasksTestCase):
         self.assertEqual((status, len(answer["tasks"])), (200, 2))
         self.assertEqual(self.kept(MILK).date, "2027-01-16")
 
+    def test_a_finished_task_is_opened_again(self):
+        self.make_task(MILK, date=TODAY, rrule="FREQ=DAILY")
+        self.make_task(BREAD, date=TODAY)
+        for task_id in (MILK, BREAD):
+            _status, answer = self.ask("POST", f"{TASKS}/{task_id}/complete", {"date": TODAY}, key=f"do-{task_id}")
+            finished_id = answer["tasks"][0]["id"]
+            status, _answer = self.ask("POST", f"{TASKS}/{finished_id}/reopen", key=f"undo-{task_id}")
+            self.assertEqual(status, 200)
+            self.assertEqual((self.is_open(task_id), self.kept(task_id).date), (True, TODAY))
+
     def test_a_wrong_secret_gets_nothing(self):
         self.make_task(MILK, date=TODAY)
         self.assertEqual(self.ask("GET", WEEK, secret="wrong")[0], 401)
@@ -154,7 +164,8 @@ class ServiceApiTest(TasksTestCase):
         self.assertEqual(self.titles(WEEK, " Alex@Example.com"), ["Milk"])
         for method, path, body in (
                 ("DELETE", f"{TASKS}/{MILK}", None),
-                ("POST", f"{TASKS}/{MILK}/complete", {"date": TODAY})):
+                ("POST", f"{TASKS}/{MILK}/complete", {"date": TODAY}),
+                ("POST", f"{TASKS}/{MILK}/reopen", None)):
             self.assertEqual(self.ask(method, path, body, email="sam@example.com")[0], 404)
         self.assertTrue(self.is_open(MILK))
 

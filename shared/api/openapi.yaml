@@ -987,6 +987,27 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "404": {$ref: "#/components/responses/Missing"}
 
+  /v1/service/tasks/{id}/reopen:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Open a finished task again, to undo finishing it.
+      description: >
+        For a repeating task, send the id of its finished copy, which is the first task
+        in the answer to complete.
+      security: [{kevinService: []}]
+      parameters:
+        - $ref: "#/components/parameters/UserEmail"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Every task that changed.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Tasks"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/Missing"}
+
 components:
   securitySchemes:
     kevinLogin: {type: http, scheme: bearer}
