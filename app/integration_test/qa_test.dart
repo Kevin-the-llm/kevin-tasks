@@ -186,7 +186,7 @@ Future<void> _importFromGoogle(WidgetTester tester) async {
   await _waitFor(tester, find.text('1 of 1 changed'));
   await _tapWhenShown(tester, find.text('Later'));
   await _tapWhenShown(tester, find.text('Close'));
-  await _waitFor(tester, find.text('Check imported tasks (1)'));
+  await _waitFor(tester, find.text('Check imported tasks (2)'));
 }
 
 /// Disconnects the demo's account at Habitica, and connects it again.

@@ -213,32 +213,67 @@ class RepeatMenu extends StatelessWidget {
     );
   }
 
+  @override
+  Widget build(BuildContext context) => RepeatChoices(
+    today: data.today,
+    start: _start,
+    rrule: task.rrule,
+    onPick: (rule) => _save(context, rule),
+    buildButton: buildButton,
+  );
+}
+
+/// The menu itself. What becomes of the choice is up to [onPick].
+class RepeatChoices extends StatelessWidget {
+  const RepeatChoices({
+    super.key,
+    required this.today,
+    required this.start,
+    required this.rrule,
+    required this.onPick,
+    required this.buildButton,
+  });
+
+  final DateTime today;
+
+  /// The day that the rules are about, like the Monday of "every Monday".
+  final DateTime start;
+
+  /// The rule so far, or null without one.
+  final String? rrule;
+
+  /// Gets null for "Doesn't repeat".
+  final ValueChanged<RepeatRule?> onPick;
+
+  /// Gets the words for the rule, or null without one.
+  final Widget Function(String? words, VoidCallback onPressed) buildButton;
+
   Future<void> _pickOwnRule(BuildContext context) async {
-    final rrule = task.rrule;
+    final rrule = this.rrule;
     final oldRule = rrule == null ? null : RepeatRule.read(rrule);
-    final rule = await pickRepeatRule(context, data.today, _start, oldRule);
-    if (rule != null && context.mounted) await _save(context, rule);
+    final rule = await pickRepeatRule(context, today, start, oldRule);
+    if (rule != null && context.mounted) onPick(rule);
   }
 
   @override
   Widget build(BuildContext context) {
-    final rrule = task.rrule;
+    final rrule = this.rrule;
     return MenuAnchor(
       menuChildren: [
-        MenuItemButton(onPressed: () => _save(context, null), child: const Text("Doesn't repeat")),
-        for (final rule in listCommonRules(_start))
+        MenuItemButton(onPressed: () => onPick(null), child: const Text("Doesn't repeat")),
+        for (final rule in listCommonRules(start))
           MenuItemButton(
-            onPressed: () => _save(context, rule),
+            onPressed: () => onPick(rule),
             // The words wrap when they are wider than a phone.
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 80),
-              child: Text(repeatWords(rule.write(), _start)),
+              child: Text(repeatWords(rule.write(), start)),
             ),
           ),
         MenuItemButton(onPressed: () => _pickOwnRule(context), child: const Text('Custom…')),
       ],
       builder: (context, menu, _) => buildButton(
-        rrule == null ? null : repeatWords(rrule, _start),
+        rrule == null ? null : repeatWords(rrule, start),
         () => menu.isOpen ? menu.close() : menu.open(),
       ),
     );

@@ -5,12 +5,15 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'days.dart';
+import 'demo_repeats.dart';
+import 'google_import.dart';
 import 'habitica_account.dart';
 import 'live_connection.dart';
 import 'models.dart';
 import 'outbox.dart';
 import 'pending_change.dart';
 import 'reminders.dart';
+import 'repeat_rule.dart';
 import 'sealed_box.dart';
 import 'task_book.dart';
 import 'task_order.dart';
@@ -64,6 +67,7 @@ class TasksData extends ChangeNotifier {
 
   final _refusals = <String>[];
   final _toCheck = <String>[];
+  final _maybeRepeating = <RepeatingGuess>[];
 
   /// The last call home. They go one after another.
   Future<void> _lastCall = Future.value();
@@ -200,11 +204,53 @@ class TasksData extends ChangeNotifier {
     return _cache.writeToCheck(_toCheck);
   }
 
-  /// The person has checked them all.
-  Future<void> forgetToCheck() {
-    _toCheck.clear();
+  /// The finished tasks from Google that may repeat, in lists that are still here.
+  List<RepeatingGuess> get maybeRepeating => [
+    for (final guess in _maybeRepeating)
+      if (findList(guess.listId) != null) guess,
+  ];
+
+  /// How much from Google the person still wants to check.
+  int get checkCount => tasksToCheck.length + maybeRepeating.length;
+
+  /// Another import of a list finds the same ones again, so they take the place of
+  /// the old ones.
+  Future<void> addMaybeRepeating(List<RepeatingGuess> guesses) {
+    for (final guess in guesses) {
+      _maybeRepeating.removeWhere((old) => old.listId == guess.listId && old.title == guess.title);
+    }
+    _maybeRepeating.addAll(guesses);
+    return _cache.writeMaybeRepeating(_maybeRepeating);
+  }
+
+  /// Makes an open task from a finished one, which stays. It starts on its next date,
+  /// and its time and star can then be checked like the others.
+  Future<void> repeatAgain(RepeatingGuess guess, RepeatRule rule) async {
+    final start = nextDate(rule, guess.lastDate, guess.lastDate, today) ?? today;
+    final taskId = addTask(guess.listId, {
+      'title': guess.title,
+      'notes': guess.notes,
+      'date': writeDay(start),
+      'rrule': rule.write(),
+    });
+    await addToCheck([taskId]);
+    await forgetMaybeRepeating(guess);
+  }
+
+  /// The person has decided about one of them.
+  Future<void> forgetMaybeRepeating(RepeatingGuess guess) {
+    _maybeRepeating.remove(guess);
     _drawAgain();
-    return _cache.writeToCheck(_toCheck);
+    return _cache.writeMaybeRepeating(_maybeRepeating);
+  }
+
+  /// The person has checked them all.
+  Future<void> forgetToCheck() async {
+    _toCheck.clear();
+    _maybeRepeating.clear();
+    _drawAgain();
+    await _cache.writeToCheck(_toCheck);
+    await _cache.writeMaybeRepeating(_maybeRepeating);
   }
 
   /// How many changes home doesn't have yet.
@@ -258,6 +304,7 @@ class TasksData extends ChangeNotifier {
     final state = await _cache.readState();
     _outbox.addKept(await _cache.readOutbox());
     _toCheck.addAll(await _cache.readToCheck());
+    _maybeRepeating.addAll(await _cache.readMaybeRepeating());
     if (state != null) {
       settings = state.settings;
       _home.replaceLists(state.lists);

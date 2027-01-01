@@ -2,6 +2,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../platform/google_access.dart';
+import 'days.dart';
+import 'models.dart';
 import 'tasks_api.dart';
 import 'tasks_data.dart';
 
@@ -16,19 +18,66 @@ class GoogleList {
   final String title;
 }
 
+/// A finished task that may repeat at Google. Home guesses it, because Google
+/// doesn't say.
+class RepeatingGuess {
+  const RepeatingGuess({
+    required this.listId,
+    required this.title,
+    required this.notes,
+    required this.lastDate,
+    required this.finishedCount,
+  });
+
+  factory RepeatingGuess.fromJson(Map<String, Object?> json, {required String listId}) =>
+      RepeatingGuess(
+        listId: listId,
+        title: json['title'] as String,
+        notes: json['notes'] as String,
+        lastDate: readDay(json['last_date'] as String),
+        finishedCount: json['finished_count'] as int,
+      );
+
+  /// The list here that the finished tasks are in.
+  final String listId;
+  final String title;
+  final String notes;
+
+  /// The last date that it was finished for.
+  final DateTime lastDate;
+  final int finishedCount;
+
+  Map<String, Object?> toJson() => {
+    'list_id': listId,
+    'title': title,
+    'notes': notes,
+    'last_date': writeDay(lastDate),
+    'finished_count': finishedCount,
+  };
+}
+
 /// What the import of a list did.
 class GoogleImportReport {
   const GoogleImportReport({
     required this.addedCount,
     required this.knownCount,
     required this.toCheck,
+    this.maybeRepeating = const [],
   });
 
-  factory GoogleImportReport.fromJson(Map<String, Object?> json) => GoogleImportReport(
-    addedCount: json['added_count'] as int,
-    knownCount: json['known_count'] as int,
-    toCheck: (json['to_check'] as List).cast<String>().toList(),
-  );
+  factory GoogleImportReport.fromJson(Map<String, Object?> json) {
+    final listId = json['list_id'] as String;
+    return GoogleImportReport(
+      addedCount: json['added_count'] as int,
+      knownCount: json['known_count'] as int,
+      toCheck: (json['to_check'] as List).cast<String>().toList(),
+      // An older server doesn't have it.
+      maybeRepeating: readList(
+        json['maybe_repeating'] ?? const <Object?>[],
+        (guess) => RepeatingGuess.fromJson(guess, listId: listId),
+      ),
+    );
+  }
 
   final int addedCount;
 
@@ -37,6 +86,9 @@ class GoogleImportReport {
 
   /// The ids of tasks that may have had a time or a repeat at Google.
   final List<String> toCheck;
+
+  /// Finished tasks that the person may want to repeat here.
+  final List<RepeatingGuess> maybeRepeating;
 }
 
 /// One import. Tells its listeners how far it is.
@@ -123,6 +175,7 @@ class GoogleImport extends ChangeNotifier {
         final report = await _withToken((token) => data.api.importGoogleList(token, list.googleId));
         _reports[list.googleId] = report;
         await data.addToCheck(report.toCheck);
+        await data.addMaybeRepeating(report.maybeRepeating);
       }
     } finally {
       current = null;

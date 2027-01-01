@@ -57,10 +57,12 @@ void main() {
     expect(find.text('Check these tasks'), findsOneWidget);
     expect(find.text('Mon 4 Jan, from House'), findsOneWidget);
     expect(find.text('0 of 1 changed'), findsOneWidget);
+    expect(find.text('Do these repeat?'), findsOneWidget);
+    expect(find.text('Finished 4 times, last for Mon 28 Dec 2026, from House'), findsOneWidget);
 
     await tapOn(tester, find.text('Time'));
     await tapOn(tester, find.text('OK'));
-    await tapOn(tester, find.text('Repeat'));
+    await tapOn(tester, find.text('Repeat').first);
     await tapOn(tester, find.text('Every day'));
     await tapOn(tester, find.text('Star'));
     final bins = data.findTask('demo-bins')!;
@@ -74,12 +76,31 @@ void main() {
     expect(data.findList('demo-football'), isNull);
   });
 
+  testWidgets('a finished task that looks like a repeating one is set up again', (tester) async {
+    final data = await _import(tester);
+    await tapOn(tester, find.text('Import'));
+    await tapOn(tester, find.text('Repeat').last);
+    await tapOn(tester, find.text('Every week on Monday'));
+    expect(find.text('Do these repeat?'), findsNothing);
+    expect(find.text('Water the plants'), findsOneWidget);
+    expect(data.tasksToCheck.last.isRepeating, isTrue);
+  });
+
+  testWidgets("a finished task that doesn't repeat leaves the screen", (tester) async {
+    final data = await _import(tester);
+    await tapOn(tester, find.text('Import'));
+    await tapOn(tester, find.text('Repeat').last);
+    await tapOn(tester, find.text("Doesn't repeat"));
+    expect(find.text('Water the plants'), findsNothing);
+    expect(data.tasksToCheck, hasLength(1));
+  });
+
   testWidgets('what is left for later is in the settings', (tester) async {
     await _import(tester);
     await tapOn(tester, find.text('Import'));
     await tapOn(tester, find.text('Later'));
     await tapOn(tester, find.text('Close'));
-    await tapOn(tester, find.text('Check imported tasks (1)'));
+    await tapOn(tester, find.text('Check imported tasks (2)'));
     expect(find.text('Put the bins out'), findsOneWidget);
   });
 

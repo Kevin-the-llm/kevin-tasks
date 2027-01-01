@@ -6,6 +6,7 @@ import time
 
 from ..google import GoogleDown, GoogleRefused, GoogleSetupWrong
 from ..google.tasks import read_list_title, read_tasks
+from ..times import day_in_zone
 from . import validate
 from .errors import bad_request, google_down, google_setup_wrong, google_sign_in
 
@@ -52,8 +53,11 @@ def post_google_import(request):
     google_list = _ask_google(google.get_list, *place)
     # Everything is read before anything is written, so a break leaves no half list.
     found_tasks = read_tasks(_ask_google(google.list_tasks, *place), int(time.time()))
+    user_id = request.person.id
+    time_zone = request.services.people.settings(user_id).time_zone
+    today = day_in_zone(request.services.tasks.now(), time_zone)
     report = request.services.google_importer.add_list(
-        request.person.id, fields["google_list_id"], read_list_title(google_list), found_tasks)
+        user_id, fields["google_list_id"], read_list_title(google_list), found_tasks, today)
     return 200, dataclasses.asdict(report)
 
 

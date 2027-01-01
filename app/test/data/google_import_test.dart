@@ -2,6 +2,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevintasks/data/fake_tasks_api.dart';
 import 'package:kevintasks/data/google_import.dart';
+import 'package:kevintasks/data/repeat_rule.dart';
 import 'package:kevintasks/data/sealed_box.dart';
 import 'package:kevintasks/data/tasks_api.dart';
 import 'package:kevintasks/data/tasks_cache.dart';
@@ -153,5 +154,60 @@ void main() {
 
     await data.forgetToCheck();
     expect(await TasksCache(box).readToCheck(), isEmpty);
+  });
+
+  group('a finished task that may repeat', () {
+    setUp(() async {
+      await googleImport.findLists();
+      await googleImport.run();
+    });
+
+    test('becomes an open one on its next date, and is checked like the others', () async {
+      final guess = data.maybeRepeating.single;
+      expect((guess.title, guess.finishedCount), ('Water the plants', 4));
+      // The last date was Monday 28 December, and today is Monday 4 January.
+      await data.repeatAgain(guess, const RepeatRule(unit: RepeatUnit.week, weekdays: {1}));
+      expect(data.maybeRepeating, isEmpty);
+      final plants = data.tasksToCheck.last;
+      expect((plants.title, plants.listId), ('Water the plants', 'demo-house'));
+      expect((plants.date, plants.rrule), (DateTime.utc(2027, 1, 4), 'FREQ=WEEKLY;BYDAY=MO'));
+    });
+
+    test('stays until the person has decided, also after a restart', () async {
+      final afterRestart = await startApp();
+      addTearDown(afterRestart.dispose);
+      expect(afterRestart.checkCount, 2);
+      await afterRestart.forgetMaybeRepeating(afterRestart.maybeRepeating.single);
+      expect(await TasksCache(box).readMaybeRepeating(), isEmpty);
+      expect(afterRestart.checkCount, 1);
+    });
+
+    test('shows once after another import, and not when it was set up', () async {
+      Future<void> importAgain() async {
+        final another = GoogleImport(data, DemoGoogleAccess());
+        addTearDown(another.dispose);
+        await another.findLists();
+        await another.run();
+      }
+
+      await importAgain();
+      await data.repeatAgain(
+        data.maybeRepeating.single,
+        const RepeatRule(unit: RepeatUnit.day),
+      );
+      await data.refresh();
+      await importAgain();
+      expect(data.maybeRepeating, isEmpty);
+    });
+  });
+
+  test('a report of an older server has no guesses', () {
+    final report = GoogleImportReport.fromJson({
+      'list_id': 'a',
+      'added_count': 1,
+      'known_count': 0,
+      'to_check': <Object?>[],
+    });
+    expect(report.maybeRepeating, isEmpty);
   });
 }

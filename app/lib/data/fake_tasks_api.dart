@@ -182,8 +182,16 @@ class FakeTasksApi implements TasksApi {
             for (final task in added)
               if (task.date != null) task.id,
           ],
+          maybeRepeating: [
+            for (final guess in demoRepeatingAround(_today, googleListId))
+              if (!_hasOpenTask(googleListId, guess.title)) guess,
+          ],
         );
       });
+
+  bool _hasOpenTask(String listId, String title) => book
+      .group(listId, null)
+      .any((task) => task.title == title && !task.isCompleted);
 
   /// What finishing a task brings in Habitica.
   void _giveReward(Task finished) {

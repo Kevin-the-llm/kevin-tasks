@@ -208,6 +208,51 @@ class GoogleApiTest(TasksTestCase):
         self.assertEqual(report["to_check"], [trip.id])
         self.assertEqual(self.google.asked_queries[-1]["showHidden"], ["true"])
 
+    def finish_at_google(self, title, *dates):
+        """Puts finished tasks with one title at Google, one for each date."""
+        for date in dates:
+            self.google.tasks.append({
+                **BILL, "id": f"{title} {date}", "title": title, "due": f"{date}T00:00:00.000Z"})
+
+    def guess_titles(self):
+        return [guess["title"] for guess in self.import_list()["maybe_repeating"]]
+
+    def test_a_title_that_was_finished_for_several_dates_may_repeat(self):
+        self.google.tasks = []
+        self.finish_at_google("Plants", "2026-12-07", "2026-12-21", "2026-12-14")
+        self.finish_at_google("plants ", "2026-12-01")
+        self.finish_at_google("Once", "2026-12-07")
+        self.assertEqual(self.import_list()["maybe_repeating"], [{
+            "title": "Plants", "notes": "", "last_date": "2026-12-21", "finished_count": 4}])
+
+    def test_a_task_that_was_finished_before_its_date_may_repeat(self):
+        self.google.tasks = []
+        self.finish_at_google("Rent", "2030-01-01")
+        self.assertEqual(self.guess_titles(), ["Rent"])
+
+    def test_finished_tasks_without_a_date_and_subtasks_do_not_repeat(self):
+        milk = {**BILL, "title": "Milk"}
+        self.google.tasks = [{**milk, "id": "milk 1"}, {**milk, "id": "milk 2"}, BILL]
+        for date in ("2026-12-07", "2026-12-14"):
+            self.google.tasks.append({
+                **BILL, "id": date, "title": "Step", "parent": "bill", "due": f"{date}T00:00:00.000Z"})
+        self.assertEqual(self.guess_titles(), [])
+
+    def test_another_import_still_tells_of_repeating_tasks_but_adds_none(self):
+        self.google.tasks = []
+        self.finish_at_google("Plants", "2026-12-07", "2026-12-14")
+        self.import_list()
+        second = self.import_list()
+        self.assertEqual((second["added_count"], second["known_count"]), (0, 2))
+        self.assertEqual(len(second["maybe_repeating"]), 1)
+
+    def test_a_repeating_task_that_is_open_here_is_not_missing(self):
+        self.google.tasks = []
+        self.finish_at_google("Plants", "2026-12-07", "2026-12-14")
+        list_id = self.import_list()["list_id"]
+        self.make_task(title="plants", list_id=list_id)
+        self.assertEqual(self.guess_titles(), [])
+
     def test_the_second_import_adds_only_what_is_new(self):
         first = self.import_list()
         trip = self.find(first["list_id"], "Trip")

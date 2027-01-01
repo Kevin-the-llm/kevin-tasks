@@ -94,7 +94,7 @@ class SettingsScreen extends StatelessWidget {
   }
 
   List<Widget> _buildGoogleRows(BuildContext context) {
-    final countToCheck = data.tasksToCheck.length;
+    final countToCheck = data.checkCount;
     return [
       if (data.googleClientId != null) _buildImportRow(context),
       if (countToCheck > 0)

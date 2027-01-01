@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/google_import.dart';
 import '../data/models.dart';
+import '../data/repeat_rule.dart';
 import '../data/tasks_data.dart';
 import 'day_words.dart';
 import 'look.dart';
@@ -12,8 +14,8 @@ Future<void> openCheckTasks(BuildContext context, TasksData data) =>
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => CheckTasksScreen(data: data)));
 
-/// The tasks from Google that may miss their time, repeat or star. The list stays
-/// until the person says that it is done.
+/// The tasks from Google that may miss their time, repeat or star, and the finished
+/// ones that may repeat. The list stays until the person says that it is done.
 class CheckTasksScreen extends StatelessWidget {
   const CheckTasksScreen({super.key, required this.data});
 
@@ -50,17 +52,41 @@ class CheckTasksScreen extends StatelessWidget {
 
   Widget _buildTasks(BuildContext context) {
     final tasks = data.tasksToCheck;
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: tasks.length + 1,
-      itemBuilder: (context, index) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: index == 0
-            ? _buildIntroduction(context, tasks)
-            : _TaskToCheck(data: data, task: tasks[index - 1]),
-      ),
+    final guesses = data.maybeRepeating;
+    return CustomScrollView(
+      slivers: [
+        if (tasks.isNotEmpty)
+          _buildCards(
+            introduction: _buildIntroduction(context, tasks),
+            count: tasks.length,
+            buildCard: (index) => _TaskToCheck(data: data, task: tasks[index]),
+          ),
+        if (guesses.isNotEmpty)
+          _buildCards(
+            introduction: const _RepeatingIntroduction(),
+            count: guesses.length,
+            buildCard: (index) => _MaybeRepeating(data: data, guess: guesses[index]),
+          ),
+      ],
     );
   }
+
+  /// An introduction and the cards under it. There can be many, so only those on the
+  /// screen are built.
+  Widget _buildCards({
+    required Widget introduction,
+    required int count,
+    required Widget Function(int index) buildCard,
+  }) => SliverPadding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+    sliver: SliverList.builder(
+      itemCount: count + 1,
+      itemBuilder: (context, index) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: index == 0 ? introduction : buildCard(index - 1),
+      ),
+    ),
+  );
 
   Widget _buildIntroduction(BuildContext context, List<Task> tasks) {
     final checkedCount = tasks.where(_isChecked).length;
@@ -157,4 +183,66 @@ class _TaskToCheck extends StatelessWidget {
       ),
     ];
   }
+}
+
+class _RepeatingIntroduction extends StatelessWidget {
+  const _RepeatingIntroduction();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 8,
+    children: [
+      Heading('Do these repeat?'),
+      Text(
+        "They are finished, and look like repeating tasks. That is a guess, because Google doesn't "
+        'say. Choose how one repeats, and it gets a new task on its next date.',
+      ),
+    ],
+  );
+}
+
+/// A finished task that may repeat.
+class _MaybeRepeating extends StatelessWidget {
+  const _MaybeRepeating({required this.data, required this.guess});
+
+  final TasksData data;
+  final RepeatingGuess guess;
+
+  void _decide(RepeatRule? rule) {
+    if (rule == null) {
+      data.forgetMaybeRepeating(guess);
+    } else {
+      data.repeatAgain(guess, rule);
+    }
+  }
+
+  String _describe() {
+    final count = guess.finishedCount == 1 ? 'once' : '${guess.finishedCount} times';
+    final title = data.findList(guess.listId)?.title ?? '';
+    return 'Finished $count, last for ${shortDay(guess.lastDate, data.today)}, from $title';
+  }
+
+  @override
+  Widget build(BuildContext context) => PaperCard(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Heading(guess.title, size: 16),
+          Text(_describe(), style: TextStyle(fontSize: 14, color: context.palette.soft)),
+          const SizedBox(height: 8),
+          RepeatChoices(
+            today: data.today,
+            start: guess.lastDate,
+            rrule: null,
+            onPick: _decide,
+            buildButton: (_, onPressed) =>
+                ChoiceButton(icon: Icons.repeat, label: 'Repeat', onPressed: onPressed),
+          ),
+        ],
+      ),
+    ),
+  );
 }

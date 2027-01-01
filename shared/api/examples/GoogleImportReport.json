@@ -2,5 +2,8 @@
   "list_id": "4d1f6c1e-6f5b-4d0c-9f0e-0d8f8a4f2b11",
   "added_count": 41,
   "known_count": 3,
-  "to_check": ["9b2f9a0e-52a1-4f5e-8f07-3a1b8a5b7c22"]
+  "to_check": ["9b2f9a0e-52a1-4f5e-8f07-3a1b8a5b7c22"],
+  "maybe_repeating": [
+    {"title": "Water the plants", "notes": "", "last_date": "2027-01-03", "finished_count": 4}
+  ]
 }
