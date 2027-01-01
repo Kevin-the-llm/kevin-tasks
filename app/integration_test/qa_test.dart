@@ -2,10 +2,13 @@
 // in a browser. scripts/qa-phone.sh and scripts/qa-website.sh run it.
 //
 // Add each new screen as a step in main, in the order a person gets there.
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kevintasks/main.dart' as app;
 import 'package:kevintasks/ui/app.dart';
+import 'package:kevintasks/ui/list_drag.dart';
+import 'package:kevintasks/ui/task_drag.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The round button of a phone, or the row in the first list of a wide window.
@@ -148,6 +151,39 @@ Future<void> _moveTaskDown(WidgetTester tester, String title) async {
   await _waitUntilGone(tester, find.text('Move down'));
 }
 
+/// Drags a list before the other one, and back.
+Future<void> _dragLists(WidgetTester tester) async {
+  await _dragListBefore(tester, 'Groceries', 'My Tasks');
+  await _dragListBefore(tester, 'My Tasks', 'Groceries');
+}
+
+/// Drags the name of a list with a finger that holds it first, or with a mouse.
+Future<void> _dragListBefore(WidgetTester tester, String title, String nextTitle) async {
+  final name = find.widgetWithText(DraggableList, title);
+  final nextName = find.widgetWithText(DraggableList, nextTitle);
+  final gesture = await tester.startGesture(
+    tester.getCenter(name),
+    kind: dragsAtOnce ? PointerDeviceKind.mouse : PointerDeviceKind.touch,
+  );
+  await tester.pump(kLongPressTimeout + const Duration(milliseconds: 300));
+  final way = tester.getTopLeft(nextName) + const Offset(8, 8) - tester.getCenter(name);
+  const steps = 10;
+  for (var step = 0; step < steps; step++) {
+    await gesture.moveBy(way / steps.toDouble());
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  await gesture.up();
+
+  // The names are beside each other on a phone, and under each other in a wide window.
+  bool isBefore() {
+    final place = tester.getTopLeft(name);
+    final nextPlace = tester.getTopLeft(nextName);
+    return place.dx < nextPlace.dx || place.dy < nextPlace.dy;
+  }
+
+  await _waitUntil(tester, isBefore, '$title is not before $nextTitle');
+}
+
 /// Finishes a task with a subtask, and finds it among the completed ones.
 Future<void> _finishTask(WidgetTester tester, String title) async {
   await _tapWhenShown(tester, find.byTooltip('Complete $title'));
@@ -246,6 +282,7 @@ void main() {
     await _fillInTask(tester, 'Call Ana');
     await _sortByDate(tester);
     await _moveTaskDown(tester, 'Call Ana');
+    await _dragLists(tester);
     await _finishTask(tester, 'Call Ana');
     await _changeSettings(tester);
     await _importFromGoogle(tester);
