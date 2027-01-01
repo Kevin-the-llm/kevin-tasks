@@ -1,11 +1,7 @@
 package io.github.kevin_the_llm.kevintasks
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import java.util.UUID
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -31,7 +27,7 @@ class Taps(private val context: Context) {
         }
         // The widget leaves it out from now on.
         TasksWidget.drawAll(context)
-        tellDart()
+        TasksEngine.syncAndWait(context)
     }
 
     fun read(): String? = synchronized(LOCK) { box.read(FILE) }
@@ -61,21 +57,8 @@ class Taps(private val context: Context) {
 
     private fun readAll(): JSONArray = JSONArray(box.read(FILE) ?: "[]")
 
-    /** Starts Dart if needed, and waits a little, so that Android lets it finish. */
-    private fun tellDart() {
-        val isDone = CountDownLatch(1)
-        Handler(Looper.getMainLooper()).post {
-            TasksEngine.get(context)
-            TasksEngine.bridge.sync { isDone.countDown() }
-        }
-        isDone.await(LONGEST_WAIT_SECONDS, TimeUnit.SECONDS)
-    }
-
     companion object {
         private val LOCK = Any()
         private const val FILE = "taps"
-
-        /** Android gives a receiver ten seconds. */
-        private const val LONGEST_WAIT_SECONDS = 8L
     }
 }

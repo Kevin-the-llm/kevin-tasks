@@ -8,7 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 
 /**
- * About once an hour, asks home what changed. That is how a phone whose app is
+ * About every 15 minutes, asks home what changed. That is how a phone whose app is
  * closed hears of a task from another device. Dart does the work (lib/ui/app.dart).
  */
 class SyncJob : JobService() {
@@ -23,14 +23,19 @@ class SyncJob : JobService() {
 
     companion object {
         private const val ID = 1
-        private const val ONE_HOUR = 60 * 60 * 1000L
 
-        /** Starts the job, unless it is there already. It outlives a restart. */
+        /** The shortest that Android allows. Kevin can make a task that is due soon. */
+        private const val INTERVAL_MILLIS = 15 * 60 * 1000L
+
+        /**
+         * Starts the job, unless it is there already. It outlives a restart, and an
+         * update of the app, so one with an older interval is replaced.
+         */
         fun start(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
-            if (scheduler.getPendingJob(ID) != null) return
+            if (scheduler.getPendingJob(ID)?.intervalMillis == INTERVAL_MILLIS) return
             val job = JobInfo.Builder(ID, ComponentName(context, SyncJob::class.java))
-                .setPeriodic(ONE_HOUR)
+                .setPeriodic(INTERVAL_MILLIS)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPersisted(true)
                 .build()

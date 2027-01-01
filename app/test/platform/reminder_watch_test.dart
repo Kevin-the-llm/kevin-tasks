@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kevintasks/data/days.dart';
 import 'package:kevintasks/data/fake_tasks_api.dart';
+import 'package:kevintasks/data/models.dart';
 import 'package:kevintasks/data/sealed_box.dart';
 import 'package:kevintasks/data/tasks_cache.dart';
 import 'package:kevintasks/data/tasks_data.dart';
@@ -91,6 +93,73 @@ void main() {
       ringer.isFull = false;
       await watch.plan();
       expect(ringer.titles, contains('Water the plants'));
+    });
+  });
+
+  group('a reminder that was due before the phone heard of it', () {
+    late DateTime now;
+    late MemorySealedBox box;
+    late FakeTasksApi home;
+    late TasksData data;
+    late _RecordingRinger ringer;
+    late ReminderWatch watch;
+
+    Future<void> startApp() async {
+      data = TasksData(home, now: () => now, cache: TasksCache(box));
+      ringer = _RecordingRinger();
+      watch = ReminderWatch(data, ringer);
+      await data.start();
+    }
+
+    void stopApp() {
+      watch.stop();
+      data.dispose();
+    }
+
+    setUp(() async {
+      now = _noon();
+      box = MemorySealedBox();
+      home = FakeTasksApi(now: () => now);
+      await startApp();
+    });
+
+    tearDown(() => stopApp());
+
+    void addAtHome(String title, {String? time}) {
+      final task = Task(
+        id: title,
+        listId: 'demo-tasks',
+        title: title,
+        date: dayOf(_noon()),
+        time: time,
+      );
+      home.book.replaceTasks({task.id}, [task]);
+    }
+
+    test('still rings, also when the app was closed in between', () async {
+      stopApp();
+      addAtHome('Call the dentist', time: '12:10');
+      now = now.add(const Duration(minutes: 15));
+      await startApp();
+      expect(ringer.titles, contains('Call the dentist'));
+    });
+
+    test('stays quiet when its time had passed before the task was made', () async {
+      addAtHome('Buy milk', time: '09:00');
+      now = now.add(const Duration(minutes: 15));
+      await data.refresh();
+      expect(ringer.titles, isNot(contains('Buy milk')));
+    });
+
+    test('stays quiet for a task that was added on this phone', () async {
+      home.isAway = true;
+      now = now.add(const Duration(hours: 2));
+      data.addTask('demo-tasks', {'title': 'Buy milk', 'date': '2027-01-04', 'time': '13:00'});
+      await data.refresh();
+      home.isAway = false;
+      await data.refresh();
+      expect(data.waitingCount, 0);
+      expect(ringer.titles, isNot(contains('Buy milk')));
     });
   });
 
