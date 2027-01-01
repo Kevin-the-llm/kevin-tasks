@@ -63,7 +63,7 @@ class _GoogleImportScreenState extends State<GoogleImportScreen> {
 
   Future<void> _bringIn() async {
     await _run(_import.run);
-    if (!mounted || !_import.isDone || widget.data.tasksToCheck.isEmpty) return;
+    if (!mounted || !_import.isDone || widget.data.checkCount == 0) return;
     await openCheckTasks(context, widget.data);
   }
 

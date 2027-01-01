@@ -95,6 +95,18 @@ const demoGoogleLists = [
   GoogleList(googleId: 'demo-football', title: 'Football'),
 ];
 
+/// The finished tasks of a demo list at Google that look like repeating ones.
+List<RepeatingGuess> demoRepeatingAround(DateTime today, String googleListId) => [
+  if (googleListId == 'demo-house')
+    RepeatingGuess(
+      listId: googleListId,
+      title: 'Water the plants',
+      notes: '',
+      lastDate: addDays(today, -7),
+      finishedCount: 4,
+    ),
+];
+
 /// The tasks of a demo list at Google.
 List<Map<String, Object?>> demoGoogleTasksAround(DateTime today, String googleListId) {
   if (googleListId == 'demo-football') {

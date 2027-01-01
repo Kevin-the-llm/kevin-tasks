@@ -3,6 +3,7 @@
 import dataclasses
 import uuid
 
+from ..google.repeating import guess_repeating
 from .positions import position_after
 from .problems import NotFound
 
@@ -21,6 +22,9 @@ class ImportReport:
     # Open tasks with a date. At Google they may have a time or repeat.
     to_check: list
 
+    # RepeatingGuesses, also of tasks that came in before.
+    maybe_repeating: list
+
 
 class GoogleImporter:
     """Reads and writes the google_links table."""
@@ -30,11 +34,11 @@ class GoogleImporter:
         self.lists = lists
         self.tasks = tasks
 
-    def add_list(self, user_id, google_list_id, title, found_tasks):
+    def add_list(self, user_id, google_list_id, title, found_tasks, today):
         """Adds the FoundTasks that never came in before, and changes no other.
 
         They go into the list that this one went to before, or else into one with the
-        same title, or a new one. Returns an ImportReport."""
+        same title, or a new one. today is the person's day. Returns an ImportReport."""
         with self.database.transaction():
             list_id = self._find_list(user_id, google_list_id)
             is_known_list = list_id is not None
@@ -50,9 +54,16 @@ class GoogleImporter:
                 new_tasks.append(self._put_in_place(user_id, task, found.google_parent_id))
                 self._remember(user_id, found.google_id, TASK, task.id)
                 self.tasks.insert(user_id, new_tasks[-1])
+            open_titles = self._list_open_titles(list_id)
         to_check = [task.id for task in new_tasks if task.date and task.completed_at is None]
         return ImportReport(
-            list_id, len(new_tasks), len(found_tasks) - len(new_tasks), to_check)
+            list_id, len(new_tasks), len(found_tasks) - len(new_tasks), to_check,
+            guess_repeating(found_tasks, open_titles, today))
+
+    def _list_open_titles(self, list_id):
+        """Returns the titles of the open tasks in a list, without subtasks."""
+        tasks = self.tasks.list_group(list_id, None)
+        return [task.title for task in tasks if task.completed_at is None]
 
     def _leave_out_known(self, user_id, found_tasks, is_known_list):
         """Returns the FoundTasks that never came in before, each of them once."""

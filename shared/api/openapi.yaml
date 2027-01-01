@@ -1488,7 +1488,7 @@ components:
 
     GoogleImportReport:
       type: object
-      required: [list_id, added_count, known_count, to_check]
+      required: [list_id, added_count, known_count, to_check, maybe_repeating]
       properties:
         list_id: {type: string}
         added_count: {type: integer, minimum: 0}
@@ -1499,6 +1499,22 @@ components:
             repeat, which Google doesn't hand over.
           type: array
           items: {type: string}
+        maybe_repeating:
+          description: >
+            Finished tasks that may repeat at Google, also when they came in before.
+            It is a guess: tasks with one title were finished for several dates, or for
+            a date that is still to come, and the list has no open task with that title.
+          type: array
+          items: {$ref: "#/components/schemas/RepeatingGuess"}
+
+    RepeatingGuess:
+      type: object
+      required: [title, notes, last_date, finished_count]
+      properties:
+        title: {type: string}
+        notes: {type: string}
+        last_date: {type: string, format: date}
+        finished_count: {type: integer, minimum: 1}
 
     Habitica:
       description: How the person's account at Habitica is connected. It never holds the API token.

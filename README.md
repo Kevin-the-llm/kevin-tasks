@@ -96,6 +96,11 @@ button. The access can only read tasks, ends after about an hour, and is not kep
 Google hands over neither the time of a task, nor its repeat, nor its star. After the
 import the app shows the tasks that may miss one.
 
+Google can also leave out the open task of a repeating one. So the app points out
+finished tasks that look like repeating ones: a title that was finished for several
+dates, or for a date that is still to come. That is a guess. Whoever imported before can
+import again to see them, and nothing comes in twice.
+
 The home server must be able to reach `oauth2.googleapis.com` and
 `tasks.googleapis.com`.
 

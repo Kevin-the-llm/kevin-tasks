@@ -3,6 +3,7 @@
 import 'dart:convert';
 
 import 'app_log.dart';
+import 'google_import.dart';
 import 'models.dart';
 import 'pending_change.dart';
 import 'sealed_box.dart';
@@ -46,6 +47,7 @@ class TasksCache {
   static const _stateName = 'state';
   static const _outboxName = 'outbox';
   static const _toCheckName = 'to_check';
+  static const _maybeRepeatingName = 'maybe_repeating';
 
   /// False from a sign-out until the next sign-in, so that a call that was still
   /// on its way can't write anything of the person who left.
@@ -83,6 +85,22 @@ class TasksCache {
 
   Future<void> writeToCheck(List<String> taskIds) =>
       _write(_toCheckName, taskIds.isEmpty ? null : {'task_ids': taskIds});
+
+  /// The finished tasks from Google that may repeat, until the person has decided.
+  Future<List<RepeatingGuess>> readMaybeRepeating() async =>
+      await _read(_maybeRepeatingName, (json) => readList(json['guesses'], _readGuess)) ?? [];
+
+  static RepeatingGuess _readGuess(Map<String, Object?> json) =>
+      RepeatingGuess.fromJson(json, listId: json['list_id'] as String);
+
+  Future<void> writeMaybeRepeating(List<RepeatingGuess> guesses) => _write(
+    _maybeRepeatingName,
+    guesses.isEmpty
+        ? null
+        : {
+            'guesses': [for (final guess in guesses) guess.toJson()],
+          },
+  );
 
   Future<void> clear() async {
     _isOpen = false;

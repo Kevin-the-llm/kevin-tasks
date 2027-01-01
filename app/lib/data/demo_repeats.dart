@@ -1,5 +1,6 @@
-// The next date of a repeating task, for the demo, which has no server. It knows
-// only the rules that the picker makes.
+// The next date of a repeating task, where the app can't wait for the server: in the
+// demo, and for a task that starts to repeat after an import. It knows only the rules
+// that the picker makes.
 import 'days.dart';
 import 'repeat_rule.dart';
 
