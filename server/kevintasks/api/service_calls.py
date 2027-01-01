@@ -8,12 +8,13 @@ from ..times import DAY_FORMAT, day_in_zone, format_seconds
 from . import validate
 from .auth import user_id_for
 from .errors import bad_request, not_found, sign_in_again
-from .task_calls import complete_task, delete_task, write_task
+from .task_calls import complete_task, delete_task, reopen_task, write_task
 
 TASKS_PATH = "/v1/service/tasks"
 TASK_PATH = "/v1/service/tasks/{id}"
 COMPLETE_PATH = "/v1/service/tasks/{id}/complete"
-SERVICE_PATHS = (TASKS_PATH, TASK_PATH, COMPLETE_PATH)
+REOPEN_PATH = "/v1/service/tasks/{id}/reopen"
+SERVICE_PATHS = (TASKS_PATH, TASK_PATH, COMPLETE_PATH, REOPEN_PATH)
 
 
 def find_person(request):
@@ -82,6 +83,7 @@ def _write_short(task, task_list):
         "date": task.date,
         "time": task.time,
         "deadline": task.deadline,
+        "rrule": task.rrule,
         "completed_at": format_seconds(task.completed_at),
     }
 
@@ -104,9 +106,18 @@ def _pick_list(lists, user_id, title):
     return lists.find_or_add(user_id, title)
 
 
+def patch_task(request):
+    """PATCH /v1/service/tasks/{id}"""
+    fields = validate.new_time(request.read_json())
+    task = request.services.tasks.change(request.person.id, request.path_values["id"], fields)
+    return 200, write_task(task)
+
+
 ROUTES = [
     ("GET", TASKS_PATH, get_tasks),
     ("POST", TASKS_PATH, post_task),
+    ("PATCH", TASK_PATH, patch_task),
     ("DELETE", TASK_PATH, delete_task),
     ("POST", COMPLETE_PATH, complete_task),
+    ("POST", REOPEN_PATH, reopen_task),
 ]

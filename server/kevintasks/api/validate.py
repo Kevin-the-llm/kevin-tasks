@@ -301,10 +301,16 @@ def new_task(body):
 
 def new_service_task(body):
     """Returns the fields of a task that another service makes."""
-    names = ("title", "date", "time", "notes", "links")
+    names = ("title", "date", "time", "rrule", "notes", "links")
     checks = {name: TASK_CHECKS[name] for name in names}
     checks["list_title"] = LIST_CHECKS["title"]
     return checked_fields(body, checks, required=("title",))
+
+
+def new_time(body):
+    """Returns the day and the time, or None, that another service moves a task to."""
+    checks = {"date": day, "time": or_null(clock_time)}
+    return checked_fields(body, checks, required=checks)
 
 
 def task_change(body):

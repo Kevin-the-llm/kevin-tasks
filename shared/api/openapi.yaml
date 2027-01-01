@@ -948,6 +948,28 @@ paths:
   /v1/service/tasks/{id}:
     parameters:
       - $ref: "#/components/parameters/Id"
+    patch:
+      summary: Move a task to another day or time.
+      description: >
+        A repeating task then counts from the new day, as when the app changes it.
+      security: [{kevinService: []}]
+      parameters:
+        - $ref: "#/components/parameters/UserEmail"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewTime"}
+      responses:
+        "200":
+          description: The task as it is now.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Task"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/Missing"}
     delete:
       summary: Delete a task, to undo making it.
       security: [{kevinService: []}]
@@ -984,6 +1006,27 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Tasks"}
         "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/Missing"}
+
+  /v1/service/tasks/{id}/reopen:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Open a finished task again, as the app does.
+      description: >
+        To undo finishing a repeating task, send the id of the finished copy, which is
+        the first task in the answer to complete.
+      security: [{kevinService: []}]
+      parameters:
+        - $ref: "#/components/parameters/UserEmail"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Every task that changed.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Tasks"}
         "401": {$ref: "#/components/responses/SignIn"}
         "404": {$ref: "#/components/responses/Missing"}
 
@@ -1383,7 +1426,7 @@ components:
 
     ServiceTask:
       type: object
-      required: [id, title, links, list_title, is_default_list, date, time, deadline, completed_at]
+      required: [id, title, links, list_title, is_default_list, date, time, deadline, rrule, completed_at]
       properties:
         id: {type: string}
         title: {type: string}
@@ -1393,6 +1436,7 @@ components:
         date: {$ref: "#/components/schemas/Day"}
         time: {$ref: "#/components/schemas/ClockTime"}
         deadline: {$ref: "#/components/schemas/Day"}
+        rrule: {$ref: "#/components/schemas/RepeatRule"}
         completed_at: {$ref: "#/components/schemas/Moment"}
 
     NewServiceTask:
@@ -1403,10 +1447,18 @@ components:
         notes: {$ref: "#/components/schemas/TaskNotes"}
         date: {$ref: "#/components/schemas/Day"}
         time: {$ref: "#/components/schemas/ClockTime"}
+        rrule: {$ref: "#/components/schemas/RepeatRule"}
         links: {$ref: "#/components/schemas/Links"}
         list_title:
           description: Without it, the task goes into the default list.
           allOf: [{$ref: "#/components/schemas/ListTitle"}]
+
+    NewTime:
+      type: object
+      required: [date, time]
+      properties:
+        date: {type: string, format: date}
+        time: {$ref: "#/components/schemas/ClockTime"}
 
     Completed:
       type: object
