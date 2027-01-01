@@ -41,10 +41,10 @@ class ServiceApiTest(TasksTestCase):
         status, answer = self.ask("GET", WEEK)
         self.assertEqual(status, 200)
         self.assertEqual(answer["tasks"], [
-            {"id": BREAD, "title": "Bread", "list_title": "My Tasks", "is_default_list": True,
+            {"id": BREAD, "title": "Bread", "links": [], "list_title": "My Tasks", "is_default_list": True,
              "date": TODAY, "time": None, "deadline": "2027-01-20", "tags": [], "rrule": None,
              "completed_at": None},
-            {"id": MILK, "title": "Milk", "list_title": "My Tasks", "is_default_list": True,
+            {"id": MILK, "title": "Milk", "links": [], "list_title": "My Tasks", "is_default_list": True,
              "date": TODAY, "time": "18:00", "deadline": None, "tags": [], "rrule": None,
              "completed_at": None},
         ])
@@ -74,6 +74,15 @@ class ServiceApiTest(TasksTestCase):
 
         self.assertEqual(self.ask("DELETE", f"{TASKS}/{task['id']}", key="key-2")[0], 200)
         self.assertEqual(self.group(), [])
+
+    def test_a_new_task_can_link_to_an_email(self):
+        links = [{"url": "https://mail.example.com/#/email/m_1", "title": "Email from Dana"}]
+        status, task = self.ask("POST", TASKS, {"title": "School form", "links": links})
+        self.assertEqual((status, task["links"]), (201, links))
+        _status, answer = self.ask("GET", f"{TASKS}?open=true")
+        self.assertEqual(answer["tasks"][0]["links"], links)
+        body = {"title": "School form", "links": [{"url": "javascript:alert(1)", "title": ""}]}
+        self.assertEqual(self.ask("POST", TASKS, body, key="key-2")[0], 400)
 
     def test_a_new_task_can_repeat(self):
         rule = "FREQ=WEEKLY;BYDAY=FR"

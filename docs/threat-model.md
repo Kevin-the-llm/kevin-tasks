@@ -17,7 +17,7 @@ finished design. What is built so far is in the [README](../README.md).
 | Anyone on the internet | Reach the service | Run it on your own network and VPN only. Every call but the health check needs a Kevin login, or the secret of Kevin's services |
 | Someone recording traffic now to decrypt later with a quantum computer | Read tasks on the way between phone and home | A VPN with a per-device preshared key; TLS 1.3 with X25519MLKEM768 where the phone and the ingress support it |
 | Another person in the household | Read or change someone else's tasks | Every query asks for the signed-in person's rows only. Someone else's task is "not found". Tests make the calls as two people |
-| Hostile words in a task | Run code, or load something from the internet | Flutter draws them as plain text: no web view, no remote pictures. Only `http` and `https` links open |
+| Hostile words in a task | Run code, or load something from the internet | Flutter draws them as plain text: no web view, no remote pictures. Only `http` and `https` links open, in the browser or, for one to an email, in Kevin Email |
 | Something in the cluster that poses as one of Kevin's services | Read or change a person's tasks | Those few calls need the secret that Kevin's services share, and are off without it. They name one person, who must be allowed to use the app |
 | A hostile repeat rule | Keep the server busy forever | Only a few parts of a rule are allowed, and each has limits |
 | Someone who gets hold of the Google access token | Read the person's Google tasks | It can only read tasks and ends after about an hour. The server gets it from Google and lends it to the person's phone, which sends it back with each call of the import. It is in no file, store or log |

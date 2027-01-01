@@ -77,6 +77,7 @@ def _write_short(task, task_list):
     return {
         "id": task.id,
         "title": task.title,
+        "links": list(task.links),
         "list_title": task_list.title,
         "is_default_list": task_list.is_default,
         "date": task.date,

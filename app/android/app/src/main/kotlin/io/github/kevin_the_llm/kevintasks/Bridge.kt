@@ -124,12 +124,24 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
         return maps.map { Reminder.fromJson(JSONObject(it)) }
     }
 
-    /** Opens a web address in the browser. Another kind could start any app. */
+    /** Opens a web address in the browser, or an email of Kevin Email in that app.
+     * Another kind of address could start any app. */
     private fun openLink(text: String): Boolean {
         val address = Uri.parse(text)
         if (address.scheme != "https" && address.scheme != "http") return false
         val screen = activity ?: return false
-        val intent = Intent(Intent.ACTION_VIEW, address).addCategory(Intent.CATEGORY_BROWSABLE)
+        if (isKevinEmail(address)) {
+            val openEmail = Intent(OPEN_EMAIL, address).setPackage(KEVIN_EMAIL)
+            if (start(screen, openEmail)) return true
+        }
+        return start(screen, Intent(Intent.ACTION_VIEW, address).addCategory(Intent.CATEGORY_BROWSABLE))
+    }
+
+    /** True for an address like https://mail.example.com/#/email/m_12ab. */
+    private fun isKevinEmail(address: Uri): Boolean = address.fragment?.startsWith("/email/m_") == true
+
+    /** False when no app on the phone takes [intent]. */
+    private fun start(screen: Activity, intent: Intent): Boolean {
         return try {
             screen.startActivity(intent)
             true
@@ -172,5 +184,8 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     companion object {
         private const val CHANNEL = "io.github.kevin_the_llm.kevintasks/platform"
         private const val TAG = "KevinTasks"
+        private const val KEVIN_EMAIL = "io.github.kevin_the_llm.kevinmail"
+        /** An older Kevin Email doesn't know it. The link opens in the browser then. */
+        private const val OPEN_EMAIL = "$KEVIN_EMAIL.OPEN_EMAIL"
     }
 }
