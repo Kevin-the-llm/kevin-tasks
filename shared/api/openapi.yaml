@@ -924,7 +924,7 @@ paths:
       description: >
         The task goes into the list with the title list_title, which is made if there is
         none. Here the Idempotency-Key is not optional. Somebody who never used the app is
-        answered 404, here and in the calls below.
+        answered 404, here and in the calls below. Kevin Email links a task to its email.
       security: [{kevinService: []}]
       parameters:
         - $ref: "#/components/parameters/UserEmail"
@@ -1383,10 +1383,11 @@ components:
 
     ServiceTask:
       type: object
-      required: [id, title, list_title, is_default_list, date, time, deadline, completed_at]
+      required: [id, title, links, list_title, is_default_list, date, time, deadline, completed_at]
       properties:
         id: {type: string}
         title: {type: string}
+        links: {$ref: "#/components/schemas/Links"}
         list_title: {type: string}
         is_default_list: {type: boolean, description: Its title can be changed.}
         date: {$ref: "#/components/schemas/Day"}
@@ -1402,6 +1403,7 @@ components:
         notes: {$ref: "#/components/schemas/TaskNotes"}
         date: {$ref: "#/components/schemas/Day"}
         time: {$ref: "#/components/schemas/ClockTime"}
+        links: {$ref: "#/components/schemas/Links"}
         list_title:
           description: Without it, the task goes into the default list.
           allOf: [{$ref: "#/components/schemas/ListTitle"}]

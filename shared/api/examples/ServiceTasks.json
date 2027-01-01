@@ -3,6 +3,9 @@
     {
       "id": "6f1c0d52-3b7e-4a55-9a0e-2f4b8c7d1e90",
       "title": "Send the school form",
+      "links": [
+        {"url": "https://mail.example.com/#/email/m_0123456789abcdef0123456789abcdef", "title": "Email from Dana"}
+      ],
       "list_title": "My Tasks",
       "is_default_list": true,
       "date": "2027-01-04",
