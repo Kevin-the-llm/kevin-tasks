@@ -3,6 +3,7 @@
 import 'dart:convert';
 
 import 'app_log.dart';
+import 'days.dart';
 import 'google_import.dart';
 import 'models.dart';
 import 'pending_change.dart';
@@ -48,6 +49,7 @@ class TasksCache {
   static const _outboxName = 'outbox';
   static const _toCheckName = 'to_check';
   static const _maybeRepeatingName = 'maybe_repeating';
+  static const _lastAnswerName = 'last_answer';
 
   /// False from a sign-out until the next sign-in, so that a call that was still
   /// on its way can't write anything of the person who left.
@@ -101,6 +103,13 @@ class TasksCache {
             'guesses': [for (final guess in guesses) guess.toJson()],
           },
   );
+
+  /// When home last answered, or null when it never did.
+  Future<DateTime?> readLastAnswerAt() =>
+      _read(_lastAnswerName, (json) => DateTime.parse(json['at'] as String));
+
+  Future<void> writeLastAnswerAt(DateTime moment) =>
+      _write(_lastAnswerName, {'at': writeMoment(moment)});
 
   Future<void> clear() async {
     _isOpen = false;

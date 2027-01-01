@@ -2,6 +2,7 @@
 // tasks for the widget, for what scripts/qa-phone.sh tests after it.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:kevintasks/data/days.dart';
 import 'package:kevintasks/data/fake_tasks_api.dart';
 import 'package:kevintasks/data/tasks_data.dart';
 import 'package:kevintasks/platform/android_sealed_box.dart';

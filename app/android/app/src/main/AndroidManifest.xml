@@ -89,7 +89,7 @@
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay"/>
-        <!-- Asks home for news about once an hour. -->
+        <!-- Asks home for news about every 15 minutes. -->
         <service
             android:name=".SyncJob"
             android:exported="false"
@@ -103,6 +103,12 @@
         <provider
             android:name=".TasksLoginProvider"
             android:authorities="${applicationId}.login"
+            android:exported="true"/>
+        <!-- The Kevin app says here that Kevin made or changed a task. Exported
+             for that. It checks who asks. -->
+        <provider
+            android:name=".SyncProvider"
+            android:authorities="${applicationId}.sync"
             android:exported="true"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

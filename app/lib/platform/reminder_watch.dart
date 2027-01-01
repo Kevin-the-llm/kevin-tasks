@@ -10,7 +10,7 @@ import '../ui/reminder_words.dart';
 import 'browser_notices.dart';
 import 'channel.dart';
 
-/// How far ahead reminders are planned. An hourly job on the phone, or this class
+/// How far ahead reminders are planned. A job on the phone (SyncJob.kt), or this class
 /// on an open page, plans the rest in time.
 const _daysPlanned = 14;
 const _mostPlanned = 50;
@@ -101,7 +101,9 @@ class ReminderWatch {
     final validKeys = <String>{};
     for (final reminder in data.remindersBetween(now.subtract(_staysFor), latest)) {
       validKeys.add(reminder.key);
-      if (reminder.at.isBefore(earliest) || planned.length == _mostPlanned) continue;
+      final isTooLate =
+          reminder.at.isBefore(earliest) && !data.lateReminderKeys.contains(reminder.key);
+      if (isTooLate || planned.length == _mostPlanned) continue;
       planned.add(_write(reminder));
     }
     // The words too, for a new title.
@@ -127,12 +129,6 @@ class ReminderWatch {
       text: reminderText(reminder, data.findList(task.listId)?.title ?? ''),
     );
   }
-}
-
-/// The clock time of a moment where the device is, as a UTC date.
-DateTime clockTimeOf(DateTime moment) {
-  final local = moment.toLocal();
-  return DateTime.utc(local.year, local.month, local.day, local.hour, local.minute, local.second);
 }
 
 /// Hands the plan to Android, which rings also when the app is closed. Reminders.kt

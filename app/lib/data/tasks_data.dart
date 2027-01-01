@@ -65,6 +65,13 @@ class TasksData extends ChangeNotifier {
   /// more. A list that nobody asked about is not in here.
   final _nextOlder = <String, String?>{};
 
+  /// When home last answered. Null on a device that never heard from it.
+  DateTime? _lastAnswerAt;
+
+  /// The reminders that were due before this device heard of them, as when Kevin made
+  /// the task from a chat on another device. They still have to ring.
+  final lateReminderKeys = <String>{};
+
   final _refusals = <String>[];
   final _toCheck = <String>[];
   final _maybeRepeating = <RepeatingGuess>[];
@@ -305,6 +312,7 @@ class TasksData extends ChangeNotifier {
     _outbox.addKept(await _cache.readOutbox());
     _toCheck.addAll(await _cache.readToCheck());
     _maybeRepeating.addAll(await _cache.readMaybeRepeating());
+    _lastAnswerAt = await _cache.readLastAnswerAt();
     if (state != null) {
       settings = state.settings;
       _home.replaceLists(state.lists);
@@ -348,6 +356,7 @@ class TasksData extends ChangeNotifier {
 
   Future<void> _loadChanges() async {
     final changes = await api.sync(_cursor);
+    final knownKeys = _keysDueSinceLastAnswer();
     settings = changes.settings;
     if (changes.reset) {
       _home.forgetTasks();
@@ -355,6 +364,10 @@ class TasksData extends ChangeNotifier {
     }
     _home.replaceLists(changes.lists);
     _home.replaceTasks(changes.taskIds, changes.tasks);
+    _drawn = null;
+    lateReminderKeys.addAll(_keysDueSinceLastAnswer().difference(knownKeys));
+    _lastAnswerAt = now;
+    if (!_isClosed) await _cache.writeLastAnswerAt(now);
     final hasNews = changes.reset || changes.cursor != _cursor;
     _cursor = changes.cursor;
     if (hasNews) await _saveState();
@@ -363,6 +376,15 @@ class TasksData extends ChangeNotifier {
     // Only after the state, which now has what they did.
     _outbox.forgetDone();
     await _saveOutbox();
+  }
+
+  /// The reminders that were due between the last answer from home and now.
+  Set<String> _keysDueSinceLastAnswer() {
+    final lastAnswerAt = _lastAnswerAt;
+    // At a new sign-in, another device has rung for the old ones.
+    if (lastAnswerAt == null) return const {};
+    final due = remindersBetween(clockTimeOf(lastAnswerAt), clockTimeOf(now));
+    return {for (final reminder in due) reminder.key};
   }
 
   /// True when home may have finished tasks of a list that the app doesn't have.
