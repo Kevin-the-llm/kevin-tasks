@@ -46,6 +46,7 @@ class Task:
     title: str = ""
     notes: str = ""
     links: tuple = ()
+    tags: tuple = ()
     date: str | None = None
     time: str | None = None
     deadline: str | None = None

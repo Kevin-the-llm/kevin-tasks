@@ -133,6 +133,7 @@ class Task {
     required this.title,
     this.notes = '',
     this.links = const [],
+    this.tags = const [],
     this.date,
     this.time,
     this.deadline,
@@ -151,6 +152,8 @@ class Task {
     title: json['title'] as String,
     notes: json['notes'] as String,
     links: readList(json['links'], TaskLink.fromJson),
+    // An older server and an older copy on the phone don't have it.
+    tags: (json['tags'] as List? ?? const []).cast<String>(),
     date: _readOptionalDay(json['date']),
     time: json['time'] as String?,
     deadline: _readOptionalDay(json['deadline']),
@@ -173,6 +176,9 @@ class Task {
   final String title;
   final String notes;
   final List<TaskLink> links;
+
+  /// The words that the person put on it, like Wall.
+  final List<String> tags;
 
   /// The day to do it, at 00:00 UTC.
   final DateTime? date;
@@ -205,6 +211,7 @@ class Task {
     'title': title,
     'notes': notes,
     'links': [for (final link in links) link.toJson()],
+    'tags': tags,
     'date': _writeOptionalDay(date),
     'time': time,
     'deadline': _writeOptionalDay(deadline),

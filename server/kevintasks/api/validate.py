@@ -15,6 +15,8 @@ MOST_LOG_LINES = 1000
 LONGEST_LOG_LINE = 500
 
 MOST_LINKS = 20
+MOST_TAGS = 20
+LONGEST_TAG = 50
 
 # Days sort as text only while every year has four digits.
 FIRST_YEAR = 1900
@@ -212,6 +214,18 @@ def links(name, value):
     return tuple(checked_fields(link, LINK_CHECKS, required=LINK_CHECKS) for link in value)
 
 
+def tags(name, value):
+    """The field must be a list of tags. Returns each once: Wall and wall are the same."""
+    if not isinstance(value, list) or len(value) > MOST_TAGS:
+        raise bad_request(f"{name} must be a list of at most {MOST_TAGS} tags")
+    check_tag = filled_text_up_to(LONGEST_TAG)
+    found = {}
+    for tag in value:
+        tag = check_tag("a tag", tag)
+        found.setdefault(tag.casefold(), tag)
+    return tuple(found.values())
+
+
 RULE_PARTS = {
     "FREQ": re.compile("DAILY|WEEKLY|MONTHLY|YEARLY"),
     "INTERVAL": re.compile("[1-9][0-9]{0,2}"),
@@ -279,6 +293,7 @@ TASK_CHECKS = {
     "title": text_up_to(1024),
     "notes": text_up_to(8192),
     "links": links,
+    "tags": tags,
     "date": or_null(day),
     "time": or_null(clock_time),
     "deadline": or_null(day),
@@ -301,13 +316,20 @@ def new_task(body):
 
 def new_service_task(body):
     """Returns the fields of a task that another service makes."""
-    names = ("title", "date", "time", "rrule", "notes", "links")
+    names = ("title", "date", "time", "rrule", "notes", "links", "tags")
     checks = {name: TASK_CHECKS[name] for name in names}
     checks["list_title"] = LIST_CHECKS["title"]
     return checked_fields(body, checks, required=("title",))
 
 
-def new_time(body):
+def service_change(body):
+    """Returns what another service changes of a task: its tags, or its day and time."""
+    if "tags" in json_object(body):
+        return checked_fields(body, {"tags": tags})
+    return _new_time(body)
+
+
+def _new_time(body):
     """Returns the day and the time, or None, that another service moves a task to."""
     checks = {"date": day, "time": or_null(clock_time)}
     return checked_fields(body, checks, required=checks)

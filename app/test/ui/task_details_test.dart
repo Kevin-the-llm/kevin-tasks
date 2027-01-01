@@ -125,6 +125,40 @@ void main() {
     expect(find.text('Time'), findsNothing);
   });
 
+  testWidgets('a tag can be made, used again and taken away', (tester) async {
+    final home = await _open(tester, 'Send the school form');
+    await tapOn(tester, find.widgetWithText(InputChip, 'Tag'));
+    await tapOn(tester, find.text('New tag…'));
+    await tester.enterText(find.byType(TextField).last, 'Wall');
+    await tapOn(tester, find.text('Add it'));
+    expect(home.book.findTask('demo-form')!.tags, ['Wall']);
+
+    await _goBack(tester);
+    expect(find.text('Wall'), findsOneWidget);
+
+    await tapOn(tester, find.text('Water the plants'));
+    await tapOn(tester, find.widgetWithText(InputChip, 'Tag'));
+    await tapOn(tester, find.widgetWithText(MenuItemButton, 'Wall'));
+    expect(home.book.findTask('demo-plants')!.tags, ['Wall']);
+
+    await tapOn(tester, find.byTooltip('Remove Wall'));
+    expect(home.book.findTask('demo-plants')!.tags, isEmpty);
+  });
+
+  testWidgets('a new task can start with a tag', (tester) async {
+    final home = FakeTasksApi(now: testNow);
+    await openTasks(tester, phoneSize, home);
+    await tapOn(tester, find.byTooltip('Add a task'));
+    await tester.enterText(find.byType(TextField).first, 'Buy a ladder');
+    await tapOn(tester, find.widgetWithText(InputChip, 'Tag'));
+    await tapOn(tester, find.text('New tag…'));
+    await tester.enterText(find.byType(TextField).last, 'Wall');
+    await tapOn(tester, find.text('Add it'));
+    await tapOn(tester, find.text('Save'));
+    final task = home.book.tasks.singleWhere((task) => task.title == 'Buy a ladder');
+    expect(task.tags, ['Wall']);
+  });
+
   testWidgets('a task moves to another list', (tester) async {
     final home = await _open(tester, 'Send the school form');
     await tapOn(tester, find.widgetWithText(TextButton, 'My Tasks'));

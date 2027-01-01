@@ -6,6 +6,7 @@ import '../data/shared_text.dart';
 import '../data/tasks_data.dart';
 import 'day_words.dart';
 import 'pickers.dart';
+import 'tag_picker.dart';
 import 'widgets.dart';
 
 /// The row in a card that starts a new task.
@@ -62,6 +63,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
   late List<TaskLink> _links = widget.draft.links;
   late TaskList _list = widget.list;
   late bool _isStarred = widget.isStarred;
+  List<String> _tags = const [];
   DateTime? _date;
 
   @override
@@ -80,6 +82,7 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
       if (_notes.text.trim().isNotEmpty) 'notes': _notes.text.trim(),
       if (date != null) 'date': writeDay(date),
       if (_isStarred) 'starred': true,
+      if (_tags.isNotEmpty) 'tags': _tags,
       if (_links.isNotEmpty) 'links': [for (final link in _links) link.toJson()],
     });
     Navigator.of(context).pop();
@@ -147,6 +150,11 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
         icon: _isStarred ? Icons.star : Icons.star_border,
         label: _isStarred ? 'Starred' : 'Star',
         onPressed: () => setState(() => _isStarred = !_isStarred),
+      ),
+      TagButtons(
+        knownTags: widget.data.knownTags,
+        chosen: _tags,
+        onChanged: (tags) => setState(() => _tags = tags),
       ),
       if (_links.isNotEmpty)
         ChoiceButton(

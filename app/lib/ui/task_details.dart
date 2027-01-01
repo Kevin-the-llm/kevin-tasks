@@ -12,6 +12,7 @@ import 'look.dart';
 import 'pickers.dart';
 import 'saved_text.dart';
 import 'subtasks_card.dart';
+import 'tag_picker.dart';
 import 'task_date_rows.dart';
 import 'task_row.dart';
 import 'widgets.dart';
@@ -140,6 +141,7 @@ class TaskDetails extends StatelessWidget {
         if (task.date != null) TimeRow(data: data, task: task),
         if (!task.isRepeating) DeadlineRow(data: data, task: task),
         if (whyNoRepeat(data, task) == null) RepeatRow(data: data, task: task),
+        if (task.parentId == null) TagsRow(data: data, task: task),
         for (final link in task.links) _LinkRow(link: link),
       ],
     ),

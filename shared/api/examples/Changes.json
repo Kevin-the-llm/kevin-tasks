@@ -38,6 +38,7 @@
       "title": "Water the plants",
       "notes": "",
       "links": [],
+      "tags": [],
       "date": "2027-01-04",
       "time": "18:00",
       "deadline": null,
@@ -60,6 +61,7 @@
           "title": "Trains"
         }
       ],
+      "tags": [],
       "date": null,
       "time": null,
       "deadline": "2027-01-08",
@@ -77,6 +79,7 @@
       "title": "Buy the tickets",
       "notes": "",
       "links": [],
+      "tags": [],
       "date": null,
       "time": null,
       "deadline": null,

@@ -86,11 +86,11 @@ class NewTaskTest(TasksTestCase):
         link = {"url": "https://example.com/a", "title": "A"}
         task = self.make_task(
             notes="Two bottles", links=[link], date="2027-01-04", time="18:00", deadline="2027-01-08",
-            difficulty="hard", starred=True)
+            difficulty="hard", starred=True, tags=["Wall"])
         self.assertEqual(task, {
             "id": MILK, "list_id": self.list_id, "parent_id": None, "position": 1024, "title": "Milk",
-            "notes": "Two bottles", "links": [link], "date": "2027-01-04", "time": "18:00",
-            "deadline": "2027-01-08", "rrule": None, "difficulty": "hard",
+            "notes": "Two bottles", "links": [link], "tags": ["Wall"],
+            "date": "2027-01-04", "time": "18:00", "deadline": "2027-01-08", "rrule": None, "difficulty": "hard",
             "starred_at": "2027-01-15T08:00:00Z",
             "completed_at": None, "revision": 1})
 
@@ -98,6 +98,12 @@ class NewTaskTest(TasksTestCase):
         self.assertEqual(self.make_task()["difficulty"], "easy")
         self.assertEqual(self.change(MILK, difficulty="trivial")["difficulty"], "trivial")
         self.assert_refused(400, "PATCH", f"/v1/tasks/{MILK}", {"difficulty": "impossible"})
+
+    def test_tags_replace_the_old_ones(self):
+        self.assertEqual(self.make_task()["tags"], [])
+        self.assertEqual(self.change(MILK, tags=[" Wall ", "Shop", "wall"])["tags"], ["Wall", "Shop"])
+        self.assertEqual(self.change(MILK, title="Oat milk")["tags"], ["Wall", "Shop"])
+        self.assertEqual(self.change(MILK, tags=[])["tags"], [])
 
     def test_new_tasks_go_on_top(self):
         self.make_task(MILK)
@@ -122,6 +128,7 @@ class NewTaskTest(TasksTestCase):
                 {"deadline": "soon"}, {"starred": 1}, {"links": [{"url": "javascript:alert(1)", "title": ""}]},
                 {"links": [{"url": "https://example.com"}]}, {"links": ["https://example.com"]},
                 {"links": [{"url": "https://e.com", "title": ""}] * 21}, {"parent_id": "x"}, {"id": "x"},
+                {"tags": "Wall"}, {"tags": [" "]}, {"tags": ["x" * 51]}, {"tags": ["x"] * 21},
                 {"rrule": "FREQ=HOURLY", "date": "2027-01-04"}):
             with self.subTest(fields=str(fields)[:60]):
                 body = {"id": MILK, "list_id": self.list_id, "title": "Milk", **fields}
@@ -403,6 +410,16 @@ class HousekeepingTest(TasksTestCase):
         self.assert_refused(404, "POST", f"/v1/tasks/{MILK}/restore")
 
 
+class OldTaskTest(TasksTestCase):
+    def test_a_task_from_before_there_were_tags(self):
+        self.make_task(MILK, "Milk")
+        database = self.service.services.tasks.database
+        old_words = {"title": "Milk", "notes": "", "links": []}
+        data = database.seal_json(old_words, task_store._data_place(MILK))
+        database.execute("UPDATE tasks SET data = ? WHERE id = ?", (data, MILK))
+        self.assertEqual(self.kept(MILK).tags, ())
+
+
 class StoreFileTest(unittest.TestCase):
     def test_no_words_of_a_task_are_in_the_file(self):
         folder = tempfile.TemporaryDirectory()
@@ -416,10 +433,11 @@ class StoreFileTest(unittest.TestCase):
         [default_list] = lists.everything("u_1")
         link = {"url": "https://secretlink.example", "title": "Secretname"}
         task_store.TaskStore(database, changes, lists).add(
-            "u_1", Task(MILK, default_list.id, title="Secrettitle", notes="Secretnotes", links=(link,)))
+            "u_1", Task(MILK, default_list.id, title="Secrettitle", notes="Secretnotes", links=(link,),
+                        tags=("Secrettag",)))
         for file in path.parent.iterdir():
             content = file.read_bytes()
-            for word in (b"Secrettitle", b"Secretnotes", b"secretlink", b"Secretname", b"My Tasks"):
+            for word in (b"Secrettitle", b"Secretnotes", b"secretlink", b"Secretname", b"Secrettag", b"My Tasks"):
                 self.assertNotIn(word, content)
 
 

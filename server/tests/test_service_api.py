@@ -42,9 +42,11 @@ class ServiceApiTest(TasksTestCase):
         self.assertEqual(status, 200)
         self.assertEqual(answer["tasks"], [
             {"id": BREAD, "title": "Bread", "links": [], "list_title": "My Tasks", "is_default_list": True,
-             "date": TODAY, "time": None, "deadline": "2027-01-20", "rrule": None, "completed_at": None},
+             "date": TODAY, "time": None, "deadline": "2027-01-20", "tags": [], "rrule": None,
+             "completed_at": None},
             {"id": MILK, "title": "Milk", "links": [], "list_title": "My Tasks", "is_default_list": True,
-             "date": TODAY, "time": "18:00", "deadline": None, "rrule": None, "completed_at": None},
+             "date": TODAY, "time": "18:00", "deadline": None, "tags": [], "rrule": None,
+             "completed_at": None},
         ])
 
     def test_late_tasks_go_by_the_day_where_the_person_is(self):
@@ -132,6 +134,17 @@ class ServiceApiTest(TasksTestCase):
         titles = [task_list.title for task_list in self.everything()]
         self.assertEqual(titles, ["My Tasks", "Groceries", "Sam"])
         self.assertEqual(self.ask("POST", TASKS, {"title": "Hat", "list_title": " "}, key="key-3")[0], 400)
+
+    def test_tags_can_be_sent_and_changed(self):
+        status, task = self.ask("POST", TASKS, {"title": "Shoes", "date": TODAY, "tags": ["Wall"]})
+        self.assertEqual((status, task["tags"]), (201, ["Wall"]))
+        _status, answer = self.ask("GET", f"{TASKS}?open=true")
+        self.assertEqual(answer["tasks"][0]["tags"], ["Wall"])
+        status, task = self.ask("PATCH", f"{TASKS}/{task['id']}", {"tags": []}, key="key-2")
+        self.assertEqual((status, task["tags"], task["date"]), (200, [], TODAY))
+
+    def test_a_new_task_has_no_tags(self):
+        self.assertEqual(self.ask("POST", TASKS, {"title": "Shoes"})[1]["tags"], [])
 
     def test_a_refused_task_leaves_no_new_list(self):
         body = {"title": "Shoes", "time": "09:00", "list_title": "Sam"}

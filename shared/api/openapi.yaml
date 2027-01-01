@@ -949,7 +949,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/Id"
     patch:
-      summary: Move a task to another day or time.
+      summary: Move a task to another day or time, or change its tags.
       description: >
         A repeating task then counts from the new day, as when the app changes it.
       security: [{kevinService: []}]
@@ -960,7 +960,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/NewTime"}
+            schema: {$ref: "#/components/schemas/ServiceTaskChange"}
       responses:
         "200":
           description: The task as it is now.
@@ -1279,6 +1279,15 @@ components:
       maxItems: 20
       items: {$ref: "#/components/schemas/Link"}
 
+    Tags:
+      description: >
+        Words that the person puts on a task. Wall and wall are the same tag: only the
+        first one is kept.
+      type: array
+      maxItems: 20
+      items: {type: string, minLength: 1, maxLength: 50}
+      example: [Wall]
+
     Day:
       type: string
       format: date
@@ -1315,7 +1324,7 @@ components:
 
     Task:
       type: object
-      required: [id, list_id, parent_id, position, title, notes, links, date, time, deadline, rrule,
+      required: [id, list_id, parent_id, position, title, notes, links, tags, date, time, deadline, rrule,
                  difficulty, starred_at, completed_at, revision]
       properties:
         id: {type: string, format: uuid}
@@ -1329,6 +1338,7 @@ components:
         title: {$ref: "#/components/schemas/TaskTitle"}
         notes: {$ref: "#/components/schemas/TaskNotes"}
         links: {$ref: "#/components/schemas/Links"}
+        tags: {$ref: "#/components/schemas/Tags"}
         date: {$ref: "#/components/schemas/Day"}
         time: {$ref: "#/components/schemas/ClockTime"}
         deadline: {$ref: "#/components/schemas/Day"}
@@ -1348,6 +1358,7 @@ components:
         title: {$ref: "#/components/schemas/TaskTitle"}
         notes: {$ref: "#/components/schemas/TaskNotes"}
         links: {$ref: "#/components/schemas/Links"}
+        tags: {$ref: "#/components/schemas/Tags"}
         date: {$ref: "#/components/schemas/Day"}
         time: {$ref: "#/components/schemas/ClockTime"}
         deadline: {$ref: "#/components/schemas/Day"}
@@ -1361,6 +1372,7 @@ components:
         title: {$ref: "#/components/schemas/TaskTitle"}
         notes: {$ref: "#/components/schemas/TaskNotes"}
         links: {$ref: "#/components/schemas/Links"}
+        tags: {$ref: "#/components/schemas/Tags"}
         date: {$ref: "#/components/schemas/Day"}
         time: {$ref: "#/components/schemas/ClockTime"}
         deadline: {$ref: "#/components/schemas/Day"}
@@ -1426,7 +1438,8 @@ components:
 
     ServiceTask:
       type: object
-      required: [id, title, links, list_title, is_default_list, date, time, deadline, rrule, completed_at]
+      required: [id, title, links, list_title, is_default_list, date, time, deadline, tags, rrule,
+                 completed_at]
       properties:
         id: {type: string}
         title: {type: string}
@@ -1436,6 +1449,7 @@ components:
         date: {$ref: "#/components/schemas/Day"}
         time: {$ref: "#/components/schemas/ClockTime"}
         deadline: {$ref: "#/components/schemas/Day"}
+        tags: {$ref: "#/components/schemas/Tags"}
         rrule: {$ref: "#/components/schemas/RepeatRule"}
         completed_at: {$ref: "#/components/schemas/Moment"}
 
@@ -1447,18 +1461,20 @@ components:
         notes: {$ref: "#/components/schemas/TaskNotes"}
         date: {$ref: "#/components/schemas/Day"}
         time: {$ref: "#/components/schemas/ClockTime"}
+        tags: {$ref: "#/components/schemas/Tags"}
         rrule: {$ref: "#/components/schemas/RepeatRule"}
         links: {$ref: "#/components/schemas/Links"}
         list_title:
           description: Without it, the task goes into the default list.
           allOf: [{$ref: "#/components/schemas/ListTitle"}]
 
-    NewTime:
+    ServiceTaskChange:
+      description: Either tags, which replace the old ones, or both date and time.
       type: object
-      required: [date, time]
       properties:
         date: {type: string, format: date}
         time: {$ref: "#/components/schemas/ClockTime"}
+        tags: {$ref: "#/components/schemas/Tags"}
 
     Completed:
       type: object

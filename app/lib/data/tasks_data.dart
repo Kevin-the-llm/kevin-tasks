@@ -474,6 +474,20 @@ class TasksData extends ChangeNotifier {
   void changeTask(Task task, Map<String, Object?> fields) =>
       _change(PendingKind.changeTask, task.id, fields);
 
+  /// Every tag that is on a task, by its name. Wall and wall are the same one.
+  List<String> get knownTags {
+    final tagsByName = <String, String>{};
+    for (final task in _book.tasks) {
+      for (final tag in task.tags) {
+        tagsByName.putIfAbsent(tag.toLowerCase(), () => tag);
+      }
+    }
+    final names = tagsByName.keys.toList()..sort();
+    return [for (final name in names) tagsByName[name]!];
+  }
+
+  void setTags(Task task, List<String> tags) => changeTask(task, {'tags': tags});
+
   void setStarred(Task task, bool isStarred) => changeTask(task, {'starred': isStarred});
 
   Undo completeTask(Task task) {

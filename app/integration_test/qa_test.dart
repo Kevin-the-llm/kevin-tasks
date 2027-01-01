@@ -119,19 +119,26 @@ Future<void> _addTask(WidgetTester tester, String title) async {
   await _waitFor(tester, find.byTooltip('Complete $title'));
 }
 
-/// Opens a task, and gives it details, a date and a subtask.
+/// Opens a task, and gives it details, a date, a tag and a subtask.
 Future<void> _fillInTask(WidgetTester tester, String title) async {
   await _tapWhenShown(tester, find.text(title));
   await _type(tester, find.widgetWithText(TextField, 'Details'), 'About Sunday');
   await _tapWhenShown(tester, find.text('Date'));
   await _tapWhenShown(tester, find.text('OK'));
   await _waitFor(tester, find.text('Today'));
+  await _tapWhenShown(tester, find.widgetWithText(InputChip, 'Tag'));
+  await _tapWhenShown(tester, find.text('New tag…'));
+  final tagField = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+  await _type(tester, tagField, 'Wall');
+  await _tapWhenShown(tester, find.text('Add it'));
+  await _waitFor(tester, find.byTooltip('Remove Wall'));
   await _tapWhenShown(tester, find.text('Add a subtask'));
   await _type(tester, find.widgetWithText(TextField, 'New subtask'), 'Find the number');
   await _tapWhenShown(tester, find.byTooltip('Add the subtask'));
   await _waitFor(tester, find.byTooltip('Complete Find the number'));
   await _tapWhenShown(tester, find.byTooltip('Back'));
   await _waitFor(tester, find.text('About Sunday'));
+  await _waitFor(tester, find.text('Wall'));
 }
 
 /// Sorts the first list by date, and back.

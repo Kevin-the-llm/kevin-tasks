@@ -9,13 +9,19 @@ Future<String?> askText(
   required String title,
   required String text,
   required String action,
+  int? maxLength,
 }) => showDialog<String>(
   context: context,
-  builder: (_) => _TextQuestion(title: title, text: text, action: action),
+  builder: (_) => _TextQuestion(title: title, text: text, action: action, maxLength: maxLength),
 );
 
 class _TextQuestion extends StatefulWidget {
-  const _TextQuestion({required this.title, required this.text, required this.action});
+  const _TextQuestion({
+    required this.title,
+    required this.text,
+    required this.action,
+    required this.maxLength,
+  });
 
   final String title;
 
@@ -24,6 +30,7 @@ class _TextQuestion extends StatefulWidget {
 
   /// The words on the button.
   final String action;
+  final int? maxLength;
 
   @override
   State<_TextQuestion> createState() => _TextQuestionState();
@@ -49,6 +56,7 @@ class _TextQuestionState extends State<_TextQuestion> {
       child: TextField(
         controller: _controller,
         autofocus: true,
+        maxLength: widget.maxLength,
         textCapitalization: TextCapitalization.sentences,
         onSubmitted: (_) => _answer(),
       ),

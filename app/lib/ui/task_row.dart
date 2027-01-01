@@ -6,6 +6,7 @@ import '../data/tasks_data.dart';
 import 'day_words.dart';
 import 'focus_ring.dart';
 import 'look.dart';
+import 'tag_picker.dart';
 import 'task_details.dart';
 import 'task_drag.dart';
 import 'task_menu.dart';
@@ -185,6 +186,7 @@ class TaskWords extends StatelessWidget {
           words: shortDate(deadline, today),
           isLate: deadline.isBefore(today),
         ),
+      for (final tag in task.tags) _Chip(icon: tagIcon, label: 'Tag', words: tag, isLate: false),
     ];
   }
 
@@ -201,7 +203,7 @@ class TaskWords extends StatelessWidget {
 /// A task can be without a title, because Google's can.
 String titleWords(Task task) => task.title.trim().isEmpty ? '(No title)' : task.title;
 
-/// A date or a deadline. A late one says so, because not everyone sees its colour.
+/// A date, a deadline or a tag. A late one says so, because not everyone sees its colour.
 class _Chip extends StatelessWidget {
   const _Chip({this.icon, this.label, required this.words, required this.isLate});
 
