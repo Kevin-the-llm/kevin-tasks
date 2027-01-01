@@ -9,6 +9,7 @@
       "time": "18:00",
       "deadline": null,
       "tags": ["Wall"],
+      "rrule": null,
       "completed_at": null
     }
   ]

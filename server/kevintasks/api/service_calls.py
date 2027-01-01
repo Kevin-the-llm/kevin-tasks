@@ -83,6 +83,7 @@ def _write_short(task, task_list):
         "time": task.time,
         "deadline": task.deadline,
         "tags": list(task.tags),
+        "rrule": task.rrule,
         "completed_at": format_seconds(task.completed_at),
     }
 

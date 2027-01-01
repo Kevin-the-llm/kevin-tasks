@@ -1438,7 +1438,8 @@ components:
 
     ServiceTask:
       type: object
-      required: [id, title, list_title, is_default_list, date, time, deadline, tags, completed_at]
+      required: [id, title, list_title, is_default_list, date, time, deadline, tags, rrule,
+                 completed_at]
       properties:
         id: {type: string}
         title: {type: string}
@@ -1448,6 +1449,7 @@ components:
         time: {$ref: "#/components/schemas/ClockTime"}
         deadline: {$ref: "#/components/schemas/Day"}
         tags: {$ref: "#/components/schemas/Tags"}
+        rrule: {$ref: "#/components/schemas/RepeatRule"}
         completed_at: {$ref: "#/components/schemas/Moment"}
 
     NewServiceTask:
@@ -1459,6 +1461,7 @@ components:
         date: {$ref: "#/components/schemas/Day"}
         time: {$ref: "#/components/schemas/ClockTime"}
         tags: {$ref: "#/components/schemas/Tags"}
+        rrule: {$ref: "#/components/schemas/RepeatRule"}
         list_title:
           description: Without it, the task goes into the default list.
           allOf: [{$ref: "#/components/schemas/ListTitle"}]
