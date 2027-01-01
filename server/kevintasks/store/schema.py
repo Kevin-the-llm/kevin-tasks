@@ -4,7 +4,7 @@ MIGRATIONS[n] takes schema version n to n + 1. Add new steps at the end, and
 never edit one that has shipped.
 
 Readable in the file: ids, dates, times, repeat rules, flags, order and settings.
-Sealed: every title, detail, link and name, and the account at Habitica.
+Sealed: every title, detail, link, tag and name, and the account at Habitica.
 Blinded: the ids of tasks at Google.
 """
 

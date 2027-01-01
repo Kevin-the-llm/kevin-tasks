@@ -18,7 +18,7 @@ COMPLETED_PER_PAGE = 100
 COLUMNS = (
     "id", "list_id", "parent_id", "position", "date", "time", "deadline", "rrule", "difficulty",
     "starred_at", "completed_at", "revision", "deleted_at", "repeat_start", "series_id", "series_next_date")
-SEALED_FIELDS = ("title", "notes", "links")
+SEALED_FIELDS = ("title", "notes", "links", "tags")
 
 
 class TaskStore:
@@ -314,7 +314,13 @@ class TaskStore:
         """Returns the Task of a row."""
         values = {name: row[name] for name in COLUMNS}
         words = self.database.open_json(row["data"], _data_place(row["id"]))
-        return Task(**values, title=words["title"], notes=words["notes"], links=tuple(words["links"]))
+        return Task(
+            **values,
+            title=words["title"],
+            notes=words["notes"],
+            links=tuple(words["links"]),
+            # Tasks from before there were tags don't have it.
+            tags=tuple(words.get("tags", ())))
 
 
 def check_fits(task):

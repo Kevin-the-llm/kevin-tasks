@@ -5,7 +5,7 @@ finished design. What is built so far is in the [README](../README.md).
 
 ## What we protect
 
-- What a person's tasks say: titles, details and links.
+- What a person's tasks say: titles, details, links and tags.
 - When a person has to do what.
 - The logins that the server gets: the Kevin login, Google's permission during an
   import, and the password and API token of a Habitica account.
@@ -25,8 +25,8 @@ finished design. What is built so far is in the [README](../README.md).
 | Someone who wants the Habitica password or API token | Take over the Habitica account | The password goes through the home server to Habitica once, and is in no file, store or log. The API token gives full access too. It is sealed in the store, and the app only has it while the person connects the account |
 | A stolen phone | Read the kept tasks, or reminders on the lock screen | The copy is sealed with a key in the Android Keystore. A locked phone shows that there is a reminder and not its title, unless Android's settings allow it. The Kevin login can be revoked in LibreChat |
 | Another app on the phone | Ask for the login, or pose as a Kevin app and lend a false one | Both sides check that the other is a known Kevin app signed with the same key |
-| A stolen backup disk | Read the store | Titles, details, links and people's names are sealed with AES-256-GCM. The key is in a Kubernetes Secret, not in the backup |
-| Someone with the server's logs | Learn what people do | Logs and metrics hold the kind of call and hashed ids. Never titles, details, links or addresses |
+| A stolen backup disk | Read the store | Titles, details, links, tags and people's names are sealed with AES-256-GCM. The key is in a Kubernetes Secret, not in the backup |
+| Someone with the server's logs | Learn what people do | Logs and metrics hold the kind of call and hashed ids. Never titles, details, links, tags or addresses |
 
 ## What the server can see
 

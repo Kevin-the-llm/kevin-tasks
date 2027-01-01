@@ -18,6 +18,7 @@ def write_task(task):
     for name in HIDDEN_FIELDS:
         del body[name]
     body["links"] = list(task.links)
+    body["tags"] = list(task.tags)
     body["starred_at"] = format_seconds(task.starred_at)
     body["completed_at"] = format_seconds(task.completed_at)
     return body

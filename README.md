@@ -9,7 +9,7 @@ phone where another Kevin app is signed in, it opens signed in, and signing out 
 out all of them ([kevin-shared-login](https://github.com/kevin-the-llm/kevin-shared-login)).
 
 **What works so far:** signing in, and the lists with their tasks: subtasks, details,
-dates, deadlines, repeats and stars, sorting and dragging, with an undo for finishing and
+dates, deadlines, repeats, stars and tags, sorting and dragging, with an undo for finishing and
 deleting. A change shows on the other devices within a second. On a phone it also works
 away from home: what you change there is sent when home answers again. Reminders come at
 the date and the deadline of a task, on a phone also with the app closed. A widget shows a

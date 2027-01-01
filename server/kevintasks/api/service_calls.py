@@ -82,6 +82,7 @@ def _write_short(task, task_list):
         "date": task.date,
         "time": task.time,
         "deadline": task.deadline,
+        "tags": list(task.tags),
         "completed_at": format_seconds(task.completed_at),
     }
 
@@ -106,7 +107,7 @@ def _pick_list(lists, user_id, title):
 
 def patch_task(request):
     """PATCH /v1/service/tasks/{id}"""
-    fields = validate.new_time(request.read_json())
+    fields = validate.service_change(request.read_json())
     task = request.services.tasks.change(request.person.id, request.path_values["id"], fields)
     return 200, write_task(task)
 
