@@ -1,5 +1,5 @@
 // Dragging a task to another place: a row picks it up, and rows and the names of
-// lists take it.
+// lists take it. A list is picked up in the same way.
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,29 +15,41 @@ bool get dragsAtOnce => switch (defaultTargetPlatform) {
   TargetPlatform.linux || TargetPlatform.macOS || TargetPlatform.windows => true,
 };
 
-/// Lets the person pick up a task: with the mouse at once, with a finger after a
-/// long press.
-class DraggableTask extends StatefulWidget {
-  const DraggableTask({
+/// Lets the person pick up a task or a list: with the mouse at once, with a finger
+/// after a long press.
+class HeldToDrag<T extends Object> extends StatefulWidget {
+  const HeldToDrag({
     super.key,
-    required this.task,
-    required this.onHeldStill,
+    required this.item,
+    required this.title,
+    this.scrollAxis = Axis.vertical,
+    this.onHeldStill,
     required this.child,
   });
 
-  final Task task;
+  final T item;
+
+  /// What the person sees under the finger.
+  final String title;
+
+  /// Which way the page around it scrolls.
+  final Axis scrollAxis;
 
   /// Called for a long press that didn't move.
-  final VoidCallback onHeldStill;
+  final VoidCallback? onHeldStill;
   final Widget child;
 
   @override
-  State<DraggableTask> createState() => _DraggableTaskState();
+  State<HeldToDrag<T>> createState() => _HeldToDragState<T>();
 }
 
-class _DraggableTaskState extends State<DraggableTask> with AutomaticKeepAliveClientMixin {
-  /// Scrolls the page while the task is held at its top or bottom.
+class _HeldToDragState<T extends Object> extends State<HeldToDrag<T>>
+    with AutomaticKeepAliveClientMixin {
+  /// Scrolls the page while the item is held at one of its ends.
   EdgeDraggingAutoScroller? _scroller;
+
+  /// The place around the finger. Null when nothing is held.
+  Rect? _held;
   bool _isDragging = false;
   bool _hasMoved = false;
 
@@ -53,17 +65,31 @@ class _DraggableTaskState extends State<DraggableTask> with AutomaticKeepAliveCl
 
   void _start() {
     _setDragging(true);
-    final page = Scrollable.maybeOf(context, axis: Axis.vertical);
-    if (page != null) _scroller = EdgeDraggingAutoScroller(page, velocityScalar: 30);
+    final page = Scrollable.maybeOf(context, axis: widget.scrollAxis);
+    if (page == null) return;
+    _scroller = EdgeDraggingAutoScroller(page, velocityScalar: 30, onScrollViewScrolled: _scrollOn);
+  }
+
+  /// Goes on while the finger stays at the end. The scroller stops after each step.
+  void _scrollOn() {
+    final held = _held;
+    if (held != null) _scroller?.startAutoScrollIfNecessary(held);
   }
 
   void _update(DragUpdateDetails details) {
     if (details.delta != Offset.zero) _hasMoved = true;
-    final around = Rect.fromCenter(center: details.globalPosition, width: 40, height: 80);
-    _scroller?.startAutoScrollIfNecessary(around);
+    // The scroller wants it to be smaller than the page, and the tabs are 48 high.
+    final isSideways = widget.scrollAxis == Axis.horizontal;
+    _held = Rect.fromCenter(
+      center: details.globalPosition,
+      width: isSideways ? 80 : 40,
+      height: isSideways ? 40 : 80,
+    );
+    _scrollOn();
   }
 
   void _end(DraggableDetails details) {
+    _held = null;
     _scroller?.stopAutoScroll();
     final wasHeldStill = !_hasMoved;
     if (mounted) _setDragging(false);
@@ -72,17 +98,17 @@ class _DraggableTaskState extends State<DraggableTask> with AutomaticKeepAliveCl
   }
 
   void _tellHeldStill() {
-    if (mounted) widget.onHeldStill();
+    if (mounted) widget.onHeldStill?.call();
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final feedback = _HeldTask(title: widget.task.title);
+    final feedback = _HeldTitle(title: widget.title);
     final faded = Opacity(opacity: 0.4, child: widget.child);
     if (dragsAtOnce) {
-      return Draggable<Task>(
-        data: widget.task,
+      return Draggable<T>(
+        data: widget.item,
         dragAnchorStrategy: pointerDragAnchorStrategy,
         feedback: feedback,
         childWhenDragging: faded,
@@ -92,8 +118,8 @@ class _DraggableTaskState extends State<DraggableTask> with AutomaticKeepAliveCl
         child: widget.child,
       );
     }
-    return LongPressDraggable<Task>(
-      data: widget.task,
+    return LongPressDraggable<T>(
+      data: widget.item,
       dragAnchorStrategy: pointerDragAnchorStrategy,
       feedback: feedback,
       childWhenDragging: faded,
@@ -106,8 +132,8 @@ class _DraggableTaskState extends State<DraggableTask> with AutomaticKeepAliveCl
 }
 
 /// What the person sees under the finger.
-class _HeldTask extends StatelessWidget {
-  const _HeldTask({required this.title});
+class _HeldTitle extends StatelessWidget {
+  const _HeldTitle({required this.title});
 
   final String title;
 

@@ -3,8 +3,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/tasks_data.dart';
+import 'list_drag.dart';
 import 'look.dart';
-import 'task_drag.dart';
 import 'widgets.dart';
 
 /// What the screen shows: the tasks with a star, every list, one of them, or the
@@ -68,10 +68,11 @@ class ListTabs extends StatelessWidget {
               child: const Text('Habits'),
             ),
           for (final list in data.lists)
-            ListDropTarget(
+            DraggableList(
               key: ValueKey(list.id),
               data: data,
-              listId: list.id,
+              list: list,
+              axis: Axis.horizontal,
               child: _Tab(
                 isShown: shown.listId == list.id,
                 onTap: () => onShow(Shown.list(list.id)),
@@ -195,9 +196,11 @@ class SideLists extends StatelessWidget {
           ),
         ),
         for (final list in lists)
-          ListDropTarget(
+          DraggableList(
+            key: ValueKey(list.id),
             data: data,
-            listId: list.id,
+            list: list,
+            axis: Axis.vertical,
             child: _buildRow(Icons.list, list.title, data.countOpen(list.id), Shown.list(list.id)),
           ),
         PlainButton(icon: Icons.add, label: 'New list', onPressed: onNewList),

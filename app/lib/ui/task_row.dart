@@ -65,7 +65,7 @@ class _TaskRowState extends State<TaskRow> {
     return TaskDropTarget(
       data: data,
       task: task,
-      child: DraggableTask(task: task, onHeldStill: _openMenu, child: row),
+      child: HeldToDrag<Task>(item: task, title: task.title, onHeldStill: _openMenu, child: row),
     );
   }
 
