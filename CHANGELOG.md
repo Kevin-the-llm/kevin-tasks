@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.18.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.17.0...v0.18.0) (2027-01-01)
+
+
+### Features
+
+* a task made from an email opens that email in Kevin Email ([#64](https://github.com/Kevin-the-llm/kevin-tasks/issues/64)) ([262da7f](https://github.com/Kevin-the-llm/kevin-tasks/commit/262da7fcdbd4c4ae9b87e97bc7a007bf516dd02d))
+* drag your lists into another order ([#62](https://github.com/Kevin-the-llm/kevin-tasks/issues/62)) ([e51c3c8](https://github.com/Kevin-the-llm/kevin-tasks/commit/e51c3c8f2013fb5e21cb63475604a240f05786a4))
+* put tags on your tasks ([#66](https://github.com/Kevin-the-llm/kevin-tasks/issues/66)) ([1787de8](https://github.com/Kevin-the-llm/kevin-tasks/commit/1787de8c8f6f169e9c5cfb3216e1e6208b1727b9))
+
 ## [0.17.0](https://github.com/Kevin-the-llm/kevin-tasks/compare/v0.16.0...v0.17.0) (2027-01-01)
 
 
