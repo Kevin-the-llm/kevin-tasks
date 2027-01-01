@@ -97,6 +97,14 @@ class _HeldToDragState<T extends Object> extends State<HeldToDrag<T>>
     if (wasHeldStill) WidgetsBinding.instance.addPostFrameCallback((_) => _tellHeldStill());
   }
 
+  /// A task or list that is deleted while it is held gets no call to [_end].
+  @override
+  void dispose() {
+    _held = null;
+    _scroller?.stopAutoScroll();
+    super.dispose();
+  }
+
   void _tellHeldStill() {
     if (mounted) widget.onHeldStill?.call();
   }

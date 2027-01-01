@@ -102,6 +102,32 @@ void main() {
     expect(_titlesAtHome(home).last, 'My Tasks');
   });
 
+  testWidgets('a list that is deleted while it is held stops the scrolling', (tester) async {
+    final home = _makeHome();
+    for (final title in ['Garden', 'Holidays', 'Books to read']) {
+      home.book.addList({'id': title, 'title': title});
+    }
+    final data = await openTasks(tester, phoneSize, home);
+    final tabs = find.descendant(of: find.byType(ListTabs), matching: find.byType(Scrollable));
+    final position = tester.state<ScrollableState>(tabs).position;
+
+    final middle = tester.getCenter(_name('Groceries'));
+    final gesture = await tester.startGesture(middle);
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+    await gesture.moveTo(Offset(phoneSize.width - 5, middle.dy));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    home.book.deleteList('demo-groceries');
+    await data.refresh();
+    for (var frame = 0; frame < 100; frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(_name('Groceries'), findsNothing);
+    expect(position.pixels, lessThan(position.maxScrollExtent));
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a mouse drags a list at the side at once', (tester) async {
     final home = _makeHome();
     await openTasks(tester, computerSize, home);
