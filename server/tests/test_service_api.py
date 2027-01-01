@@ -42,9 +42,9 @@ class ServiceApiTest(TasksTestCase):
         self.assertEqual(status, 200)
         self.assertEqual(answer["tasks"], [
             {"id": BREAD, "title": "Bread", "list_title": "My Tasks", "is_default_list": True,
-             "date": TODAY, "time": None, "deadline": "2027-01-20", "completed_at": None},
+             "date": TODAY, "time": None, "deadline": "2027-01-20", "rrule": None, "completed_at": None},
             {"id": MILK, "title": "Milk", "list_title": "My Tasks", "is_default_list": True,
-             "date": TODAY, "time": "18:00", "deadline": None, "completed_at": None},
+             "date": TODAY, "time": "18:00", "deadline": None, "rrule": None, "completed_at": None},
         ])
 
     def test_late_tasks_go_by_the_day_where_the_person_is(self):
@@ -72,6 +72,24 @@ class ServiceApiTest(TasksTestCase):
 
         self.assertEqual(self.ask("DELETE", f"{TASKS}/{task['id']}", key="key-2")[0], 200)
         self.assertEqual(self.group(), [])
+
+    def test_a_new_task_can_repeat(self):
+        rule = "FREQ=WEEKLY;BYDAY=FR"
+        body = {"title": "Trash", "date": TODAY, "time": "17:00", "rrule": rule}
+        status, task = self.ask("POST", TASKS, body)
+        self.assertEqual((status, task["rrule"]), (201, rule))
+        listed = self.ask("GET", WEEK)[1]["tasks"]
+        self.assertEqual([(found["date"], found["rrule"]) for found in listed], [(TODAY, rule)])
+        path = f"{TASKS}/{task['id']}/complete"
+        self.assertEqual(self.ask("POST", path, {"date": TODAY}, key="key-2")[0], 200)
+        self.assertEqual(self.kept(task["id"]).date, "2027-01-22")
+
+    def test_a_repeat_rule_that_makes_no_sense_is_refused(self):
+        for rule in ("every Friday", "FREQ=HOURLY", "FREQ=WEEKLY;BYDAY=1FR", ""):
+            with self.subTest(rule=rule):
+                body = {"title": "Trash", "date": TODAY, "rrule": rule}
+                self.assertEqual(self.ask("POST", TASKS, body)[0], 400)
+        self.assertEqual(self.ask("POST", TASKS, {"title": "Trash", "rrule": "FREQ=DAILY"})[0], 409)
 
     def test_all_open_tasks_come_with_or_without_a_date(self):
         self.make_task(MILK, "Milk", list_id=GROCERIES_ID)
