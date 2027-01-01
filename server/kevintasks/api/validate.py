@@ -307,6 +307,12 @@ def new_service_task(body):
     return checked_fields(body, checks, required=("title",))
 
 
+def new_time(body):
+    """Returns the day and the time, or None, that another service moves a task to."""
+    checks = {"date": day, "time": or_null(clock_time)}
+    return checked_fields(body, checks, required=checks)
+
+
 def task_change(body):
     """Returns the fields of a task to change, with starred as is_starred."""
     return _rename_starred(checked_fields(body, TASK_CHECKS))
