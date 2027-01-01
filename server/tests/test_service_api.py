@@ -122,6 +122,36 @@ class ServiceApiTest(TasksTestCase):
         self.assertEqual((status, len(answer["tasks"])), (200, 2))
         self.assertEqual(self.kept(MILK).date, "2027-01-16")
 
+    def test_a_finished_repeating_task_goes_back_to_its_day(self):
+        self.make_task(MILK, date=TODAY, rrule="FREQ=DAILY")
+        _status, answer = self.ask("POST", f"{TASKS}/{MILK}/complete", {"date": TODAY}, key="key-1")
+        finished_copy = answer["tasks"][0]
+        self.assertIsNotNone(finished_copy["completed_at"])
+        status, _answer = self.ask("POST", f"{TASKS}/{finished_copy['id']}/reopen", key="key-2")
+        self.assertEqual(status, 200)
+        self.assertEqual(self.kept(MILK).date, TODAY)
+        self.assertEqual(self.group(), [MILK])
+
+    def test_a_task_moves_to_another_day_and_time(self):
+        self.make_task(MILK, "Milk", date=TODAY, time="18:00", notes="Two")
+        status, task = self.ask("PATCH", f"{TASKS}/{MILK}", {"date": "2027-01-16", "time": "09:30"})
+        self.assertEqual((status, task["date"], task["time"]), (200, "2027-01-16", "09:30"))
+        status, task = self.ask("PATCH", f"{TASKS}/{MILK}", {"date": TODAY, "time": None}, key="key-2")
+        self.assertEqual((status, task["date"], task["time"], task["notes"]), (200, TODAY, None, "Two"))
+
+    def test_a_move_changes_nothing_else(self):
+        self.make_task(MILK, "Milk", date=TODAY)
+        body = {"date": TODAY, "time": None, "title": "Other"}
+        self.assertEqual(self.ask("PATCH", f"{TASKS}/{MILK}", body)[0], 200)
+        self.assertEqual(self.kept(MILK).title, "Milk")
+
+    def test_a_move_needs_a_day_and_a_time_or_null(self):
+        self.make_task(MILK, date=TODAY)
+        for body in ({}, {"date": TODAY}, {"time": "09:30"}, {"date": None, "time": None},
+                     {"date": TODAY, "time": "9:30"}):
+            with self.subTest(body=body):
+                self.assertEqual(self.ask("PATCH", f"{TASKS}/{MILK}", body)[0], 400)
+
     def test_a_wrong_secret_gets_nothing(self):
         self.make_task(MILK, date=TODAY)
         self.assertEqual(self.ask("GET", WEEK, secret="wrong")[0], 401)
@@ -154,6 +184,8 @@ class ServiceApiTest(TasksTestCase):
         self.assertEqual(self.titles(WEEK, " Alex@Example.com"), ["Milk"])
         for method, path, body in (
                 ("DELETE", f"{TASKS}/{MILK}", None),
+                ("PATCH", f"{TASKS}/{MILK}", {"date": TODAY, "time": None}),
+                ("POST", f"{TASKS}/{MILK}/reopen", None),
                 ("POST", f"{TASKS}/{MILK}/complete", {"date": TODAY})):
             self.assertEqual(self.ask(method, path, body, email="sam@example.com")[0], 404)
         self.assertTrue(self.is_open(MILK))
