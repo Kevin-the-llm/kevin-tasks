@@ -9,13 +9,13 @@ phone where another Kevin app is signed in, it opens signed in, and signing out 
 out all of them ([kevin-shared-login](https://github.com/kevin-the-llm/kevin-shared-login)).
 
 **What works so far:** signing in, and the lists with their tasks: subtasks, details,
-dates, deadlines, repeats, stars and tags, sorting and dragging, with an undo for finishing and
-deleting. A change shows on the other devices within a second. On a phone it also works
-away from home: what you change there is sent when home answers again. Reminders come at
-the date and the deadline of a task, on a phone also with the app closed. A widget shows a
-list on the home screen, and text from another app can become a task. The Android app
-brings in lists from Google Tasks. With an account at Habitica connected, tasks stay in
-step with its To Dos and Dailies, and a tab shows its Habits.
+dates, deadlines, repeats, stars and tags, sorting and dragging (lists too), with an undo for
+finishing and deleting. A change shows on the other devices within a second. On a phone
+it also works away from home: what you change there is sent when home answers again.
+Reminders come at the date and the deadline of a task, on a phone also with the app
+closed. A widget shows a list on the home screen, and text from another app can become a
+task. The Android app brings in lists from Google Tasks. With an account at Habitica
+connected, tasks stay in step with its To Dos and Dailies, and a tab shows its Habits.
 
 What it protects, and what it can't, is in [docs/threat-model.md](docs/threat-model.md).
 

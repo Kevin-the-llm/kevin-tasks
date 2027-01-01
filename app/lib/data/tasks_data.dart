@@ -8,6 +8,7 @@ import 'days.dart';
 import 'demo_repeats.dart';
 import 'google_import.dart';
 import 'habitica_account.dart';
+import 'list_moves.dart';
 import 'live_connection.dart';
 import 'models.dart';
 import 'outbox.dart';
@@ -429,6 +430,9 @@ class TasksData extends ChangeNotifier {
   /// Lets the tasks of a list go to Habitica, or takes them out of it.
   void putInHabitica(TaskList list, {required bool isOn}) =>
       _change(PendingKind.changeList, list.id, {'is_in_habitica': isOn});
+
+  void moveList(TaskList list, ListPlace place) =>
+      _change(PendingKind.moveList, list.id, {'previous_id': place.previousId});
 
   void deleteList(TaskList list) => _change(PendingKind.deleteList, list.id);
 
