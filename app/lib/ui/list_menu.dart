@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/list_moves.dart';
 import '../data/models.dart';
 import '../data/tasks_data.dart';
 import 'questions.dart';
@@ -63,6 +64,8 @@ class ListMenuButton extends StatelessWidget {
         onPressed: () => _rename(context),
         child: const Text('Rename list'),
       ),
+      _buildMove(Icons.arrow_back, 'Move list earlier', ListMoves(data).earlier(list)),
+      _buildMove(Icons.arrow_forward, 'Move list later', ListMoves(data).later(list)),
       MenuItemButton(
         leadingIcon: const Icon(Icons.delete_outline),
         // Home refuses it for the list that new tasks go to.
@@ -80,5 +83,13 @@ class ListMenuButton extends StatelessWidget {
       icon: const Icon(Icons.more_vert),
       onPressed: () => menu.isOpen ? menu.close() : menu.open(),
     ),
+  );
+
+  /// Does what dragging does, for people who use a keyboard or a screen reader. It is
+  /// grey when there is no such place.
+  Widget _buildMove(IconData icon, String words, ListPlace? place) => MenuItemButton(
+    leadingIcon: Icon(icon),
+    onPressed: place == null ? null : () => data.moveList(list, place),
+    child: Text(words),
   );
 }
